@@ -1,15 +1,12 @@
 # Flatpak
 
-How Rollcopy runs inside Flatpak, what was tested, and what a Flatpak
-manifest has to provide. This is background for whoever writes the manifest;
-it is not a manifest.
+How Rollcopy runs inside Flatpak, how it's distributed (on
+[FlatPark](https://flatpark.org)), what was tested, and how releases reach it.
 
-> **Flathub rules (checked 2026-11-26).** Flathub manifests must not contain
-> AI-generated or AI-assisted content, AI tools must not open or answer the
-> submission pull request, and AI-generated material in the app must be
-> disclosed. Rollcopy's code was written with AI assistance, so that has to
-> be disclosed, and the manifest and the PR have to be the maintainer's own.
-> See [Flathub's requirements](https://docs.flathub.org/docs/for-app-authors/requirements).
+**History.** A Flathub submission (flathub/flathub#11388, 2026-11) was turned
+down under Flathub's "host-dependent applications" rule, because Rollcopy needs
+the host's usbmuxd service. FlatPark lists apps from the developer's own
+release files, and allows AI-assisted apps and packaging.
 
 ## The phone: a relay for usbmuxd
 
@@ -59,169 +56,100 @@ sandbox can't check, so the "plug in" screen mentions it.
   plugins) is skipped; the sandbox can't see the host's apps.
 - **Notifications:** sent through the notification portal
   (`org.freedesktop.portal.Notification`), so no `--talk-name` for the
-  notification service is needed; Flathub's reviewers asked for this. Clicks
+  notification service is needed (Flathub's reviewers asked for this). Clicks
   come back as the portal's `ActionInvoked`. Outside Flatpak they still go to
   `org.freedesktop.Notifications` directly.
 - **Show in folder:** the OpenURI portal's `OpenDirectory`, with the file as
   an fd, instead of `FileManager1` over `dbus-send`.
-- **Updates:** "Check for updates" is hidden; Flathub updates the app, and
+- **Updates:** "Check for updates" is hidden; FlatPark updates the app, and
   the check pointed at GitHub's .deb and AppImage. So the app needs no
   network access.
+- **ffmpeg:** Rollcopy runs the `ffmpeg`/`ffprobe` next to its own binary when
+  there is one (the portable tarball has them), otherwise the ones on `PATH`.
 - Folder picker: gpui uses the FileChooser portal already.
 
-## What a manifest needs
+## How it's distributed
 
-**Runtime:** `org.freedesktop.Platform` / `Sdk` (26.08 was tested), with
-`org.freedesktop.Sdk.Extension.rust-stable` to build.
+**The portable tarball.** Each GitHub release has
+`rollcopy-<version>-x86_64.tar.gz` (built by `packaging/build-portable.sh` in
+the release workflow): one folder, `rollcopy/`, with `usr/bin/{rollcopy,ffmpeg,
+ffprobe}` and the libraries they need in `usr/lib` (linuxdeploy copies them and
+sets `$ORIGIN`-relative RPATHs; base system libraries such as glibc, GL and X11
+come from the system or the Flatpak runtime). It's Ubuntu 24.04's ffmpeg with
+all its libraries, about 117 MB; a leaner self-built ffmpeg could shrink it
+later.
 
-**Permissions** (`finish-args`) used in the local test, and why:
+**The FlatPark package** lives in
+[`flatpark/flatpark`](https://github.com/flatpark/flatpark), folder
+`registry/io.github.ankurk91.rollcopy-desktop-app/`: the descriptor
+(`flatpark.yml`), a manifest that pins the tarball as extra-data (URL, sha256,
+size), `apply_extra.sh` (unpacks it to `/app/extra/rollcopy` at install time),
+a launcher, our desktop file, metainfo (one release entry) and icon, and
+`resolve-update.sh`, which finds the newest GitHub release's tarball.
+
+**Permissions** (`finish-args`), and why:
 
 | Permission | Why |
 |---|---|
-| `--share=ipc`, `--socket=x11`, `--socket=wayland`, `--device=dri` | The window (gpui renders with Vulkan/GL) |
+| `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`, `--device=dri` | The window; gpui renders with Vulkan |
+| `--talk-name=org.a11y.Bus` | Accessibility (screen readers), through AccessKit |
 | `--filesystem=/run/usbmuxd` | The phone, through the relay (above) |
 | `--filesystem=xdg-pictures` | The default destination, `~/Pictures/Rollcopy`; other folders come through the folder picker portal |
 | `--talk-name=org.kde.StatusNotifierWatcher` | The tray icon while copying |
 
-Not needed: `--share=network`, `--device=all`, `--talk-name=org.freedesktop.Flatpak`
-(the relay uses the normal portal, not host commands).
+Not needed: `--share=network`, notifications (portal), `--device=all`,
+`--talk-name=org.freedesktop.Flatpak` (the relay uses the normal portal).
 
-**Build pieces** (Flathub builds offline, from source):
+## Releases
 
-- **Rust crates:** vendored for an offline build; Flathub's
-  `flatpak-cargo-generator` turns `Cargo.lock` into sources.
-- **libheif:** bundled by `libheif-rs` (`embedded-libheif`), built with
-  cmake. It needs `libde265` (HEVC decoding) available to link against.
-  Rollcopy only decodes HEIC, so no HEVC encoder (x265) is needed.
-- **ffmpeg and ffprobe programs** in `PATH` (`/app/bin`): MOV → MP4 runs
-  them. The lossless remux needs the mov/mp4 demuxer and muxer and the
-  HEVC/H.264/AAC parsers. The optional H.264 mode also needs libx264 and
-  zimg (`zscale`, `tonemap`); its GPU path (libplacebo, VA-API) falls back
-  to software when missing.
-- **Desktop file, icon and metainfo** from `packaging/`. The metainfo passes
-  `flatpak-builder-lint appstream`.
+Nothing to do by hand. FlatPark's `update-check` runs every package's
+`resolve-update.sh` twice a day; for a new release it re-pins the tarball
+(sha256 and size from GitHub's release API), adds a `<release>` to the
+package's metainfo, checks the tarball still unpacks, and publishes. The
+release must be **published** (not a draft) and carry
+`rollcopy-<version>-x86_64.tar.gz` with the same layout.
 
-## Releasing to Flathub
+A change in the tarball's layout (a renamed binary, a new folder) needs the
+package's `apply_extra.sh` changed in a FlatPark PR first. Changes to
+permissions or the description are FlatPark PRs too.
 
-These steps assume the Flathub submission is done: the app is on Flathub and
-its packaging lives in `flathub/io.github.ankurk91.rollcopy-desktop-app`, where the
-maintainer has write access. Each new Rollcopy release is a pull request
-there. Paths below are examples; adjust them to your machine.
+## Testing the package locally
 
-**One-time setup on a new machine**
+In a clone of `flatpark/flatpark` (needs node, and `ostree` for
+`publish.sh --verify`):
 
 ```sh
-mkdir -p ~/projects && cd ~/projects
-# Flathub's packaging repo for Rollcopy
-git clone https://github.com/flathub/io.github.ankurk91.rollcopy-desktop-app.git
-# Flatpak's tools, for generating cargo-sources.json
-git clone https://github.com/flatpak/flatpak-builder-tools.git
-# The builder, its linter and the runtimes
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y flathub org.flatpak.Builder
+node scripts/audit-descriptor.mjs registry/io.github.ankurk91.rollcopy-desktop-app/flatpark.yml
+./scripts/check-apply-extra.sh io.github.ankurk91.rollcopy-desktop-app
+FLATPARK_VERIFY_KEEP=1 ./scripts/publish.sh --verify io.github.ankurk91.rollcopy-desktop-app
 ```
 
-It also needs [uv](https://docs.astral.sh/uv/) to run Python, and a clone of
-the Rollcopy app repo (`rollcopy-desktop-app`) next to the others.
+Without `ostree`, after the build step install from the built repo directly:
 
-**For every release**
+```sh
+flatpak --user remote-add --if-not-exists --no-gpg-verify flatpark-local out/repo
+flatpak --user install flatpark-local io.github.ankurk91.rollcopy-desktop-app
+```
 
-1. Release the app as usual (tag `vX.Y.Z`, metainfo `<releases>` entry; see
-   NOTES.md "Build, CI and release"). The manifest reads the metainfo, icon
-   and desktop file from that tag.
-2. In `io.github.ankurk91.rollcopy-desktop-app`, start a branch from the latest `master`:
+To test an unreleased tarball, serve `dist/` (`python3 -m http.server 8765`)
+and pin `http://127.0.0.1:8765/rollcopy-<version>-x86_64.tar.gz` with its
+sha256 and size; never commit that pin.
 
-   ```sh
-   cd ~/projects/io.github.ankurk91.rollcopy-desktop-app
-   git switch master && git pull
-   git switch -c update-X.Y.Z
-   ```
+Then check:
 
-3. In the manifest, point the Rollcopy source at the new tag and the commit
-   it points to:
+```sh
+flatpak run io.github.ankurk91.rollcopy-desktop-app
+flatpak run --command=sh io.github.ankurk91.rollcopy-desktop-app
+flatpak run --log-session-bus io.github.ankurk91.rollcopy-desktop-app
+flatpak info --show-permissions io.github.ankurk91.rollcopy-desktop-app
+flatpak kill io.github.ankurk91.rollcopy-desktop-app
+```
 
-   ```sh
-   git -C ../rollcopy-desktop-app fetch --tags
-   git -C ../rollcopy-desktop-app rev-parse vX.Y.Z^{commit}
-   ```
+With a phone: plugged in after start, re-plugged while running, a photo and
+a video copied, Open, Show in folder, a notification, the tray. Remove the
+test install and its remote afterwards:
 
-4. Regenerate `cargo-sources.json` from that tag's `Cargo.lock`. Flathub
-   builds offline, so every crate is listed in advance. It's needed whenever
-   `Cargo.lock` changes outside our own crates (Dependabot, `cargo update`, a
-   new dependency); simplest is every release:
-
-   ```sh
-   git -C ../flatpak-builder-tools pull
-   git -C ../rollcopy-desktop-app show vX.Y.Z:Cargo.lock > /tmp/rollcopy-Cargo.lock
-   uv run --with aiohttp --with tomlkit --with pyyaml \
-     python ../flatpak-builder-tools/cargo/flatpak-cargo-generator.py \
-     /tmp/rollcopy-Cargo.lock -o cargo-sources.json
-   ```
-
-   If it reports a missing Python module, its current needs are in
-   `flatpak-builder-tools/cargo/pyproject.toml`; add each with `--with`.
-5. Build, run and lint locally (`flathub-build` also makes the `repo/` the
-   second lint needs):
-
-   ```sh
-   flatpak run --command=flathub-build org.flatpak.Builder --install io.github.ankurk91.rollcopy-desktop-app.yml
-   flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.ankurk91.rollcopy-desktop-app.yml
-   flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
-   ```
-
-   Then check the installed build:
-
-   ```sh
-   # Run the app
-   flatpak run io.github.ankurk91.rollcopy-desktop-app
-
-   # Shell inside the sandbox
-   flatpak run --command=sh io.github.ankurk91.rollcopy-desktop-app
-
-   # Check that ffmpeg is bundled and has the right build options
-   flatpak run --command=ffmpeg io.github.ankurk91.rollcopy-desktop-app -hide_banner -buildconf | grep -E 'x264|zimg|vaapi'
-
-   # Log D-Bus traffic (notifications, tray, portals)
-   flatpak run --log-session-bus io.github.ankurk91.rollcopy-desktop-app
-
-   # Show the permissions the app actually got
-   flatpak info --show-permissions io.github.ankurk91.rollcopy-desktop-app
-   ```
-
-   After changing the manifest, build again with the same command. Either
-   is fine for testing; only `flathub-build` makes the `repo/` the second
-   lint needs:
-
-   ```sh
-   flatpak run --command=flathub-build org.flatpak.Builder --install io.github.ankurk91.rollcopy-desktop-app.yml
-   # or
-   flatpak run org.flatpak.Builder --force-clean --user --install \
-     --install-deps-from=flathub builddir io.github.ankurk91.rollcopy-desktop-app.yml
-   ```
-
-   To remove the local build afterwards (before installing Rollcopy from
-   Flathub, which uses the same app ID):
-
-   ```sh
-   flatpak uninstall --user io.github.ankurk91.rollcopy-desktop-app
-   ```
-
-   Test with a phone: plugged in after start, re-plugged while running, a
-   photo and a video copied, Open, Show in folder. Don't commit `repo/` or the
-   build folders.
-6. Commit the manifest and `cargo-sources.json`, push the branch, and open a
-   PR against `master`. Flathub builds it; merging publishes the update. Also
-   update other bundled sources (libde265, ffmpeg and its libraries) when they
-   have security fixes.
-
-Flathub's rules: the manifest, its commits, the PR and replies to reviewers
-are the maintainer's own work (no AI-generated or AI-assisted content), and
-AI-generated material in the app is disclosed. See the note at the top.
-
-## Testing a local build
-
-A throwaway package that wraps a host-built binary (copying the few
-libraries the runtime lacks) is enough to test the sandbox behaviour above;
-keep it out of the repo. Check: phone found when plugged in after start;
-found again after a re-plug; Open, Copy, Show in folder, the dock's Open
-folder, Save to; the tray; Report an Issue opens the browser.
+```sh
+flatpak uninstall --user io.github.ankurk91.rollcopy-desktop-app
+flatpak --user remote-delete --force flatpark-local
+```

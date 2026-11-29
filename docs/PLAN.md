@@ -458,9 +458,9 @@ The device, library, convert and queue crates have no UI dependency, so they can
 
 **Reach**
 - Listings: AppImageHub, AUR.
-- **Flatpak / Flathub** (2026-11-26): the app runs in Flatpak (usbmuxd relay, portals, no network);
-  see [FLATPAK.md](FLATPAK.md). Flathub's rules require the manifest and the submission PR to be the
-  maintainer's own and the AI-assisted code to be disclosed; the maintainer writes and submits it.
+- **Flatpak** (2026-11-26): the app runs in Flatpak (usbmuxd relay, portals, no network); see [FLATPAK.md](FLATPAK.md).
+  Flathub turned it down (host-dependent: needs usbmuxd), so it's distributed on FlatPark from the portable release
+  tarball (since 0.8.0).
 - ~~AlternativeTo~~: listed 2026-11-18, https://alternativeto.net/software/rollcopy/
 - A landing page (GitHub Pages) and a repo social-preview image.
 - ~~Own app icon~~ (done for 0.1.1).
