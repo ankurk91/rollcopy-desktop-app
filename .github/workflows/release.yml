@@ -29,7 +29,7 @@ jobs:
   # has a read-only token, keeps no credentials and uses no shared cache.
   # Tests aren't re-run: CI already gates every commit on main.
   build:
-    name: Build .deb + AppImage (Ubuntu 24.04, amd64)
+    name: Build .deb, AppImage and tarball (Ubuntu 24.04, amd64)
     runs-on: ubuntu-24.04
     # A cold release build and packaging take ~30 min; fail stuck runs early.
     timeout-minutes: 75
@@ -55,6 +55,10 @@ jobs:
       - name: Install system packages
         run: packaging/ci-deps.sh
 
+      # Bundled into the portable tarball (video conversion).
+      - name: Install ffmpeg
+        run: sudo apt-get install -y --no-install-recommends ffmpeg
+
       - name: Install Rust (stable)
         uses: dtolnay/rust-toolchain@stable
 
@@ -71,9 +75,14 @@ jobs:
       - name: Build the AppImage
         run: packaging/build-appimage.sh
 
+      # Rollcopy with ffmpeg and the libraries they need, in one folder;
+      # FlatPark's Flatpak installs this file.
+      - name: Build the portable tarball
+        run: packaging/build-portable.sh
+
       - name: Write SHA256 checksums
         working-directory: dist
-        run: sha256sum -- *.deb *.AppImage | tee SHA256SUMS
+        run: sha256sum -- *.deb *.AppImage *.tar.gz | tee SHA256SUMS
 
       - name: Upload packages as a workflow artifact
         uses: actions/upload-artifact@v7
@@ -106,6 +115,7 @@ jobs:
           subject-path: |
             dist/*.deb
             dist/*.AppImage
+            dist/*.tar.gz
 
       - name: Create a draft GitHub release
         uses: softprops/action-gh-release@v3

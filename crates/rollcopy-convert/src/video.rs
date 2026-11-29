@@ -52,8 +52,23 @@ pub fn ffmpeg_available() -> bool {
     tool_ok("ffmpeg") && tool_ok("ffprobe")
 }
 
+/// The program to run for `name` (`ffmpeg`, `ffprobe`): a copy next to
+/// Rollcopy's own binary if there is one (the portable tarball and the
+/// FlatPark Flatpak bundle it), otherwise `name` from `PATH`.
+pub fn tool_path(name: &str) -> std::path::PathBuf {
+    let bundled = std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join(name)))
+        .filter(|p| p.is_file());
+    bundled.unwrap_or_else(|| name.into())
+}
+
+fn tool(name: &str) -> Command {
+    Command::new(tool_path(name))
+}
+
 fn tool_ok(name: &str) -> bool {
-    Command::new(name)
+    tool(name)
         .arg("-version")
         .output()
         .is_ok_and(|o| o.status.success())
@@ -163,7 +178,7 @@ fn run_with(
 /// Reads codec, size, duration and HDR flag with `ffprobe`.
 pub fn probe(path: &Path) -> Result<VideoInfo, ConvertError> {
     let out = run(
-        Command::new("ffprobe")
+        tool("ffprobe")
             .args(["-v", "error", "-show_entries"])
             .arg("format=duration:stream=index,codec_type,codec_name,width,height,color_transfer")
             .args(["-of", "flat"])
@@ -282,7 +297,7 @@ fn convert(
 
 /// ffmpeg, quiet unless something fails, never reading stdin.
 fn ffmpeg() -> Command {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = tool("ffmpeg");
     cmd.args(["-nostdin", "-v", "error", "-y"]);
     cmd
 }
@@ -414,7 +429,7 @@ fn gpu_device() -> Option<PathBuf> {
 /// Converts a few frames of generated 10-bit HLG video on `device` the way
 /// [`run_h264`] would.
 fn gpu_trial(device: &Path) -> bool {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = tool("ffmpeg");
     cmd.args([
         "-nostdin",
         "-v",
@@ -534,7 +549,7 @@ mod tests {
             return None;
         }
         let src = dir.join("IMG_0001.MOV");
-        let ok = Command::new("ffmpeg")
+        let ok = tool("ffmpeg")
             .args(["-nostdin", "-v", "error", "-y"])
             .args([
                 "-f",
@@ -609,6 +624,15 @@ mod tests {
         assert_eq!(
             convert_limit(VideoMode::H264, f64::NAN),
             Duration::from_secs(600)
+        );
+    }
+
+    /// No ffmpeg next to the test binary: the one on PATH is used.
+    #[test]
+    fn tools_come_from_path_unless_bundled() {
+        assert_eq!(
+            super::tool_path("ffmpeg"),
+            std::path::PathBuf::from("ffmpeg")
         );
     }
 

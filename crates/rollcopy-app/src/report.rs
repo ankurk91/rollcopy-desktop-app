@@ -94,7 +94,13 @@ impl DebugInfo {
 }
 
 fn tool_version(cmd: &str, arg: &str, pick: impl Fn(&str) -> String) -> String {
-    std::process::Command::new(cmd)
+    // The bundled ffmpeg when there is one, as the app itself runs it.
+    let program = if cmd == "ffmpeg" {
+        rollcopy_convert::tool_path(cmd)
+    } else {
+        cmd.into()
+    };
+    std::process::Command::new(program)
         .arg(arg)
         .output()
         .ok()

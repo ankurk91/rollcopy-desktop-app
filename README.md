@@ -105,6 +105,13 @@ chmod +x Rollcopy-0.7.2-x86_64.AppImage
 ./Rollcopy-0.7.2-x86_64.AppImage
 ```
 
+**Portable tarball** (any 64-bit distribution with glibc 2.39 or newer; bundles ffmpeg, needs `usbmuxd`):
+
+```sh
+tar -xzf rollcopy-0.7.2-x86_64.tar.gz
+./rollcopy/usr/bin/rollcopy
+```
+
 **From source** for your user only (see [Building from source](#building-from-source)):
 
 ```sh
