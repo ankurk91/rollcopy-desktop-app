@@ -1,0 +1,23 @@
+name: FlatPark
+
+# When a release is published (by hand, from the draft the Release workflow
+# makes), tell FlatPark so the Flatpak updates within minutes instead of at
+# its twice-daily check. Needs no token; FlatPark checks that this repo is the
+# app's source and that the tag is a published release with the tarball.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Tell FlatPark about the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # A FlatPark hiccup must never fail a release.
+    continue-on-error: true
+    steps:
+      - uses: flatpark/publish-action@v1
+        with:
+          app-id: io.github.ankurk91.rollcopy-desktop-app

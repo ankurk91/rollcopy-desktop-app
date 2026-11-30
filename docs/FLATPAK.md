@@ -79,6 +79,9 @@ come from the system or the Flatpak runtime). It's Ubuntu 24.04's ffmpeg with
 all its libraries, about 117 MB; a leaner self-built ffmpeg could shrink it
 later.
 
+**Listed on FlatPark** since 2026-11-30 ([app page](https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/),
+[flatpark/flatpark#1665](https://github.com/flatpark/flatpark/pull/1665)), developer-approved.
+
 **The FlatPark package** lives in
 [`flatpark/flatpark`](https://github.com/flatpark/flatpark), folder
 `registry/io.github.ankurk91.rollcopy-desktop-app/`: the descriptor
@@ -102,8 +105,9 @@ Not needed: `--share=network`, notifications (portal), `--device=all`,
 
 ## Releases
 
-Nothing to do by hand. FlatPark's `update-check` runs every package's
-`resolve-update.sh` twice a day; for a new release it re-pins the tarball
+Nothing to do by hand. When a release is published, `.github/workflows/flatpark.yml`
+(FlatPark's publish-action) tells FlatPark at once; otherwise its `update-check`
+runs every package's `resolve-update.sh` twice a day. For a new release it re-pins the tarball
 (sha256 and size from GitHub's release API), adds a `<release>` to the
 package's metainfo, checks the tarball still unpacks, and publishes. The
 release must be **published** (not a draft) and carry

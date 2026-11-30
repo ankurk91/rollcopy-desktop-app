@@ -460,7 +460,7 @@ The device, library, convert and queue crates have no UI dependency, so they can
 - Listings: AppImageHub, AUR.
 - **Flatpak** (2026-11-26): the app runs in Flatpak (usbmuxd relay, portals, no network); see [FLATPAK.md](FLATPAK.md).
   Flathub turned it down (host-dependent: needs usbmuxd), so it's distributed on FlatPark from the portable release
-  tarball (since 0.8.0).
+  tarball (since 0.8.0); listed 2026-11-30, https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/
 - ~~AlternativeTo~~: listed 2026-11-18, https://alternativeto.net/software/rollcopy/
 - A landing page (GitHub Pages) and a repo social-preview image.
 - ~~Own app icon~~ (done for 0.1.1).

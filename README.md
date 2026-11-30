@@ -89,7 +89,18 @@ your browser, only when you click it.
 
 ## Install
 
-Download the latest `.deb` or `.AppImage` from
+**Flatpak** from [FlatPark](https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/)
+(any distribution; bundles ffmpeg; needs `usbmuxd` on your system, which Ubuntu and Linux Mint
+desktops have already):
+
+[![Get it on FlatPark](https://flatpark.org/badges/get-it-on-flatpark.svg)](https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/)
+
+```sh
+flatpak remote-add --if-not-exists --user flatpark https://dl.flatpark.org/flatpark.flatpakrepo
+flatpak install --user flatpark io.github.ankurk91.rollcopy-desktop-app
+```
+
+Or download the latest `.deb`, `.AppImage` or portable `.tar.gz` from
 [Releases](https://github.com/ankurk91/rollcopy-desktop-app/releases).
 
 **.deb** (installs `usbmuxd` and `ffmpeg` if needed):
