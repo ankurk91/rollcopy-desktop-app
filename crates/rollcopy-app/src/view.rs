@@ -614,11 +614,10 @@ impl Render for MainView {
         let theme = cx.theme().clone();
         let center = self.render_center(window, cx);
         self.schedule_status_fade(cx);
-        // The transfer dock takes the status bar's place while it has rows.
-        let bottom = match self.render_transfers(window, cx) {
-            Some(dock) => dock,
-            None => self.render_status_bar(cx),
-        };
+        // The transfer dock (while it has rows) sits on top of the status
+        // bar, which is always the last line of the window.
+        let transfers = self.render_transfers(window, cx);
+        let status_bar = self.render_status_bar(cx);
         let conflict = self.render_conflict(cx);
         let toolbar = self.render_toolbar(window, cx);
         // The preview pane and viewer need the focused item's thumbnail even
@@ -766,7 +765,8 @@ impl Render for MainView {
                             d.child(self.render_preview(cx))
                         }),
                 )
-                .child(bottom)
+                .children(transfers)
+                .child(status_bar)
                 .children(conflict)
                 .children(viewer)
                 .children(self.render_about(cx))

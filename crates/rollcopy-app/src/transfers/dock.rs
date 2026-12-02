@@ -31,7 +31,9 @@ impl MainView {
         let y = ev.event.position.y / px(1.);
         // Keep at least half the window for the library.
         let max = (win_h * 0.6).max(PANEL_MIN_H);
-        self.transfers.height = (win_h - y - PANEL_CHROME_H).clamp(PANEL_MIN_H, max);
+        // The status bar sits below the panel.
+        let below = PANEL_CHROME_H + crate::status_bar::STATUS_BAR_H;
+        self.transfers.height = (win_h - y - below).clamp(PANEL_MIN_H, max);
         cx.notify();
     }
 
@@ -145,11 +147,6 @@ impl MainView {
                 d.child(one_line(reason, theme.warning))
             })
             .when_some(current, |d, c| d.child(one_line(c, theme.muted_foreground)))
-            // Short messages ("Copied to the clipboard") while the dock
-            // stands in for the status bar.
-            .when_some(self.bar.status.as_ref().map(|s| s.text.clone()), |d, m| {
-                d.child(one_line(m, theme.foreground))
-            })
             .child(div().flex_1())
             .child(
                 h_flex()

@@ -1,7 +1,7 @@
 //! The status bar along the bottom of the window (PLAN §6): what's on
 //! screen or selected, short messages ("Copied to the clipboard") and the
-//! free space where copies go. While there are transfers the transfer dock
-//! takes its place.
+//! free space where copies go. Always the window's last line; the transfer
+//! dock sits above it.
 
 use std::collections::BTreeMap;
 use std::hash::{Hash as _, Hasher as _};
@@ -17,6 +17,9 @@ use rollcopy_library::{Asset, MediaKind, Source};
 
 use crate::transfers::human_size;
 use crate::view::{LibState, MainView};
+
+/// Height of the bar; the transfer dock's resize counts it.
+pub(crate) const STATUS_BAR_H: f32 = 28.;
 
 /// How long the free space reading is trusted before it's read again.
 const SPACE_FRESH: Duration = Duration::from_secs(20);
@@ -235,7 +238,7 @@ impl MainView {
         }
     }
 
-    /// The bar when there are no transfers.
+    /// The bar along the bottom of the window.
     pub(crate) fn render_status_bar(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
         // Until a library is on screen the sidebar's phone row and the guide
@@ -278,7 +281,7 @@ impl MainView {
             .id("status-bar")
             .w_full()
             .flex_shrink_0()
-            .h(px(28.))
+            .h(px(STATUS_BAR_H))
             .px_3()
             .gap_3()
             .items_center()

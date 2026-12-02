@@ -103,11 +103,22 @@ impl MainView {
 
         // Hidden album: blurred until the user asks to see it.
         let image = div()
+            .id("preview-image")
             .relative()
             .rounded(px(crate::palette::RADIUS))
             .overflow_hidden()
             .bg(theme.title_bar)
             .child(image)
+            // Double-click opens it with the system app, like Open. Not
+            // while it's blurred: the user hasn't chosen to see it.
+            .when(!veiled, |d| {
+                d.on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
+                    if ev.click_count() >= 2 {
+                        this.open_focused();
+                        cx.notify();
+                    }
+                }))
+            })
             .when(a.hidden, |d| {
                 let key = key.clone();
                 d.child(

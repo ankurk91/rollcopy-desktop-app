@@ -144,8 +144,8 @@ The app always shows exactly one clear next step. Each state is detected, not gu
 
 ## 6. Interface
 
-One window: a toolbar, a sidebar, the media grid, an info pane on the right and a status bar at the
-bottom, which becomes the transfer dock while there are transfers. The look (redesigned 2026-11-18, after 0.5.0) is a compact desktop media library: graphite greys
+One window: a toolbar, a sidebar, the media grid, an info pane on the right, the transfer dock
+(while there are transfers) and a status bar along the bottom. The look (redesigned 2026-11-18, after 0.5.0) is a compact desktop media library: graphite greys
 in dark mode, light greys in light mode, thin separators instead of boxes, and one purple accent from the
 app icon for selection and actions. Every colour is in `crates/rollcopy-app/src/palette.rs`; `theme.rs`
 paints gpui-component's theme tokens from it, so changing the accent is a one-line edit. It follows the
@@ -210,15 +210,15 @@ system light/dark setting unless one is picked.
 **Right pane: info**
 - An "Info" header with a hide button. The library bar's toggle and `I` show or hide it; clicking an item opens it again.
 - Order: preview, file name with type and date, then Copy / Open / Show in folder (when copied), then sections DETAILS (type, taken, resolution, file size, marks), SOURCE (app, camera, lens, exposure, albums), LOCATION and COPY (saves as, status in green, where the copy is).
-- Photos: a large preview. Double-click opens fullscreen with ← / → to step through.
+- Photos: a large preview. Double-click opens the item with the system app, like *Open* (changed 2026-12-02; Space or Enter still opens the built-in viewer with ← / →). Not while a Hidden-album item is blurred.
 - Videos: a poster frame. "Open ▶" copies the file to a temp location and opens it in the system player with `xdg-open`, because gpui has no video widget.
 - Info: file name, type, capture date and time zone, pixel size, length, file size, edited / Live / favourite, **source app**, **camera, lens, exposure**, **place** (street address), location coordinates (no map in v1), **albums**, **what it will be saved as** (e.g. "HEIC → JPG"), and **whether it's already copied** (and where).
 - The pane is hidden until an item is selected; × closes it, and the grid then takes the full width with tiles stretched to fill each row.
 
 **Bottom: status bar** (added 2026-12-02)
-- Always there; while the transfer dock has rows, the dock takes its place.
+- Always the window's last line; the transfer dock sits above it. (First built with the dock replacing the bar; changed the same day: the dock's rows stay until Clear finished, so after one copy the bar was gone for good.)
 - Left: what's on screen ("660 items · 600 photos · 60 videos · 12.4 GB"), or the selection ("3 of 660 selected · 9.1 MB · 2 HEIC → JPG, 1 MOV → MP4"); "from the DCIM folder (…)" when the Photos database couldn't be read. Sizes are the originals on the phone: no estimate after conversion, HEIC → JPG sizes vary too much. Empty until a library is on screen: the sidebar's phone row and the guide in the middle already say what's happening, and repeating it here was noise.
-- Short messages replace that text: "Copied to the clipboard", "3 new items", "Opened …". They fade after 4–15 s (longer text stays longer); "Opening …", "Reloading …" and errors stay until replaced or an item is clicked. With the dock showing, they appear in its line.
+- Short messages replace that text: "Copied to the clipboard", "3 new items", "Opened …". They fade after 4–15 s (longer text stays longer); "Opening …", "Reloading …" and errors stay until replaced or an item is clicked.
 - Right: free space on the Save-to folder's disk, amber with "not enough for the selection" when the selection's size is larger. Read on a background thread (a network share can take long to answer), at most every 20 s.
 - Counts are cached per view and selection (`status_bar.rs`), not recounted every frame.
 - The item count, selection count and DCIM note used to be in the library bar; moved here.
