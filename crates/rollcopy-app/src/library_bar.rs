@@ -1,4 +1,4 @@
-//! The library bar above the grid (title and count, filter toggles,
+//! The library bar above the grid (title, filter toggles,
 //! Copied / Not copied, sort, zoom, grid/list, info) and the empty state.
 
 use gpui_kit::assets::IconName;
@@ -8,7 +8,6 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use rollcopy_library::Source;
 
 use crate::filters::{Sort, SortKey};
 use crate::tree::{Selection, month_name};
@@ -43,16 +42,6 @@ impl MainView {
                 _ => String::new(),
             },
         };
-        let n = self.visible.len();
-        let mut summary = format!("{n} item{}", if n == 1 { "" } else { "s" });
-        if !self.selected.is_empty() {
-            summary.push_str(&format!(" · {} selected", self.selected.len()));
-        }
-        if let LibState::Loaded { library, .. } = &self.library
-            && let Source::DcimScan { reason } = &library.source
-        {
-            summary.push_str(&format!(" · from DCIM folder ({reason})"));
-        }
 
         // Type filters: a row of toggles with an icon and a count, named in
         // the tooltip. Empty ones are left out (unless on) to keep it short.
@@ -104,7 +93,6 @@ impl MainView {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(title),
                     )
-                    .child(muted(summary, &theme))
                     .child(div().flex_1())
                     .when(!self.visible.is_empty(), |d| {
                         d.child(

@@ -592,7 +592,7 @@ impl MainView {
         };
         self.focused = Some(idx);
         self.preview_open = true;
-        self.status = None;
+        self.clear_status();
         if clicks >= 2 {
             self.activate_focused();
             return;
@@ -641,7 +641,7 @@ impl MainView {
         let idx = self.visible[pos];
         self.focused = Some(idx);
         self.preview_open = true;
-        self.status = None;
+        self.clear_status();
         if extend {
             let anchor = self.anchor.or(current).unwrap_or(pos);
             self.anchor = Some(anchor);
@@ -674,7 +674,7 @@ impl MainView {
             a.filename.clone()
         };
         let dir = self.paths.open_for(&udid, a);
-        self.status = Some(format!("Opening {name}…"));
+        self.say_until_replaced(format!("Opening {name}…"));
         let _ = self.commands.try_send(Command::Open {
             udid,
             device_path: plan.source,

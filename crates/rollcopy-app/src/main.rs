@@ -25,6 +25,7 @@ mod preview;
 mod report;
 mod sections;
 mod sidebar;
+mod status_bar;
 mod theme;
 mod toolbar;
 mod transfers;
@@ -61,6 +62,7 @@ gpui_kit_assets::icon_assets!(
         ChevronDown,
         ChevronLeft,
         ChevronRight,
+        ChevronUp,
         CircleAlert,
         CircleDot,
         Heart,

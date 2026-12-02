@@ -214,8 +214,9 @@ pub struct MainView {
     /// Tile size at the last render (tiles stretch to fill each row).
     pub(crate) tile: f32,
     pub(crate) preview_w: f32,
-    /// One-line status under the preview ("Opening IMG_0042.MOV…").
-    pub(crate) status: Option<String>,
+    /// The status bar: messages ("Opening IMG_0042.MOV…"), counts, free
+    /// space.
+    pub(crate) bar: crate::status_bar::Bar,
     /// A Reload is running; the current list stays until the new one comes.
     pub(crate) reloading: bool,
     pub(crate) transfers: Transfers,
@@ -396,7 +397,7 @@ impl MainView {
             cols: 1,
             tile: crate::grid::TILE_DEFAULT,
             preview_w: saved_ui.preview_width.max(PREVIEW_MIN_W),
-            status: None,
+            bar: Default::default(),
             reloading: false,
             transfers: Transfers {
                 expanded: saved_ui.transfers_expanded,
@@ -612,7 +613,12 @@ impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let center = self.render_center(window, cx);
-        let transfers = self.render_transfers(window, cx);
+        self.schedule_status_fade(cx);
+        // The transfer dock takes the status bar's place while it has rows.
+        let bottom = match self.render_transfers(window, cx) {
+            Some(dock) => dock,
+            None => self.render_status_bar(cx),
+        };
         let conflict = self.render_conflict(cx);
         let toolbar = self.render_toolbar(window, cx);
         // The preview pane and viewer need the focused item's thumbnail even
@@ -760,7 +766,7 @@ impl Render for MainView {
                             d.child(self.render_preview(cx))
                         }),
                 )
-                .children(transfers)
+                .child(bottom)
                 .children(conflict)
                 .children(viewer)
                 .children(self.render_about(cx))

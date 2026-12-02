@@ -20,3 +20,4 @@ pub use queue::{
     DeviceOpener, JobId, JobState, Opener, QueueCommand, QueueEvent, QueueHandle, Stage, spawn,
     spawn_with,
 };
+pub use space::available as free_space;

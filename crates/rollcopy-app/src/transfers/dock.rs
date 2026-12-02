@@ -112,7 +112,8 @@ impl MainView {
         };
 
         // The dock's one line: status, progress, the current file, then the
-        // controls. Clicking it shows or hides the list of files.
+        // controls and, at the far right, the show/hide arrow. Clicking
+        // anywhere on it shows or hides the list of files.
         let header = h_flex()
             .id("transfers-header")
             .w_full()
@@ -125,15 +126,6 @@ impl MainView {
                 this.transfers.expanded = !this.transfers.expanded;
                 cx.notify();
             }))
-            .child(
-                Icon::new(if t.expanded {
-                    IconName::ChevronDown
-                } else {
-                    IconName::ChevronRight
-                })
-                .xsmall()
-                .text_color(theme.muted_foreground),
-            )
             .child(div().flex_shrink_0().child(status_icon))
             .child(
                 div()
@@ -153,6 +145,11 @@ impl MainView {
                 d.child(one_line(reason, theme.warning))
             })
             .when_some(current, |d, c| d.child(one_line(c, theme.muted_foreground)))
+            // Short messages ("Copied to the clipboard") while the dock
+            // stands in for the status bar.
+            .when_some(self.bar.status.as_ref().map(|s| s.text.clone()), |d, m| {
+                d.child(one_line(m, theme.foreground))
+            })
             .child(div().flex_1())
             .child(
                 h_flex()
@@ -236,7 +233,28 @@ impl MainView {
                                     cx.stop_propagation();
                                 })),
                         )
-                    }),
+                    })
+                    .child(
+                        btn("toggle-transfers")
+                            .xsmall()
+                            .ghost()
+                            .icon(if t.expanded {
+                                IconName::ChevronDown
+                            } else {
+                                IconName::ChevronUp
+                            })
+                            .tooltip(if t.expanded {
+                                "Hide the list"
+                            } else {
+                                "Show the list"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.transfers.expanded = !this.transfers.expanded;
+                                // The bar's own click would toggle it back.
+                                cx.stop_propagation();
+                                cx.notify();
+                            })),
+                    ),
             );
 
         let mut panel = v_flex()

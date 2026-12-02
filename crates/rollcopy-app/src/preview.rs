@@ -207,7 +207,6 @@ impl MainView {
                     ),
             )
             .child(actions)
-            .when_some(self.status.clone(), |d, s| d.child(muted(s, &theme)))
             .child(info_rows(a, self.copied_to(a), &theme, cx))
     }
 }
@@ -388,7 +387,7 @@ pub(crate) fn info_rows(
                         .tooltip(format!("Copy {}", k.to_lowercase()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                            this.status = Some("Copied to the clipboard".into());
+                            this.say("Copied to the clipboard");
                             cx.notify();
                         })),
                 )

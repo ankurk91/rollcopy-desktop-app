@@ -1,6 +1,6 @@
-//! The toolbar: menu, Copy new / Copy selected, the Save-to folder,
-//! search, Reload, Preferences, theme and GitHub. The phone itself is in
-//! the sidebar.
+//! The toolbar: the Save-to folder on the left, search in the centre, and
+//! on the right Copy selected / Copy new, Reload, Preferences, theme,
+//! GitHub and the ☰ menu. The phone itself is in the sidebar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
@@ -39,8 +39,9 @@ impl MainView {
         }
     }
 
-    /// Menu and copy buttons on the left, the Save-to folder in the
-    /// middle, search and the app buttons on the right.
+    /// The Save-to folder on the left, search in the centre, the copy and
+    /// app buttons and the menu on the right. The left and right groups
+    /// share the leftover width equally, so the search box stays centred.
     fn render_toolbar_row(&self, cx: &mut Context<Self>) -> Div {
         let ready = matches!(self.library, LibState::Loaded { .. })
             && matches!(self.phase, Phase::Ready { .. });
@@ -99,23 +100,35 @@ impl MainView {
                     .on_click(|_, _, cx| cx.open_url(crate::update::REPO_URL)),
             );
         let search = ready.then(|| {
-            div().w(px(220.)).min_w(px(120.)).flex_shrink_1().child(
+            div().w(px(260.)).min_w(px(120.)).flex_shrink_1().child(
                 gpui_kit::component::input::Input::new(&self.search)
                     .small()
                     .cleanable(true)
                     .prefix(Icon::new(IconName::Search).small()),
             )
         });
-        h_flex()
+        let left = h_flex()
+            .flex_1()
+            .flex_basis(px(0.))
+            .min_w_0()
+            .items_center()
+            .children(self.render_save_to(cx));
+        let right = h_flex()
+            .flex_1()
+            .flex_basis(px(0.))
+            .min_w_0()
             .gap_2()
             .items_center()
-            .min_w_0()
-            .child(div().flex_shrink_0().child(self.render_app_menu()))
+            .justify_end()
             .children(self.render_copy_buttons(cx))
-            .child(div().flex_1().min_w(px(8.)))
-            .children(self.render_save_to(cx))
-            .child(div().flex_1().min_w(px(8.)))
-            .children(search)
             .child(app_buttons)
+            .child(div().flex_shrink_0().child(self.render_app_menu()));
+        h_flex()
+            .gap_3()
+            .items_center()
+            .min_w_0()
+            .child(left)
+            .children(search)
+            .child(right)
     }
 }

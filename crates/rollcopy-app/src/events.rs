@@ -39,7 +39,7 @@ impl MainView {
                     self.library = LibState::None;
                     self.selection = Selection::All;
                     self.show_details = false;
-                    self.status = None;
+                    self.clear_status();
                     self.thumbs.clear();
                     self.recompute_visible();
                 }
@@ -69,7 +69,7 @@ impl MainView {
                     .map(|a| a.device_path());
                 if reloaded {
                     let n = library.assets.len() as isize - self.assets().len() as isize;
-                    self.status = Some(match n {
+                    self.say(match n {
                         0 => "Up to date".to_owned(),
                         n if n > 0 => format!("{n} new item{}", if n == 1 { "" } else { "s" }),
                         n => format!("{} item{} removed", -n, if n == -1 { "" } else { "s" }),
@@ -96,7 +96,7 @@ impl MainView {
                 if std::mem::take(&mut self.reloading)
                     && matches!(self.library, LibState::Loaded { .. })
                 {
-                    self.status = Some(format!("Couldn't reload: {e}"));
+                    self.say_until_replaced(format!("Couldn't reload: {e}"));
                 } else {
                     self.library = LibState::Failed(e);
                 }
@@ -117,10 +117,10 @@ impl MainView {
                     s.push_str(". If it doesn't play: ");
                     s.push_str(&hint);
                 }
-                self.status = Some(s);
+                self.say(s);
             }
             Event::OpenFailed { name, error } => {
-                self.status = Some(format!("Couldn't open {name}: {error}"))
+                self.say_until_replaced(format!("Couldn't open {name}: {error}"))
             }
         }
     }
@@ -135,7 +135,7 @@ impl MainView {
             return;
         }
         self.reloading = true;
-        self.status = Some("Reloading from the iPhone…".into());
+        self.say_until_replaced("Reloading from the iPhone…");
         let _ = self.commands.try_send(Command::Reload { udid });
     }
 

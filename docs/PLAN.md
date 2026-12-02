@@ -144,8 +144,8 @@ The app always shows exactly one clear next step. Each state is detected, not gu
 
 ## 6. Interface
 
-One window: a toolbar, a sidebar, the media grid, an info pane on the right and a transfer dock at the
-bottom. The look (redesigned 2026-11-18, after 0.5.0) is a compact desktop media library: graphite greys
+One window: a toolbar, a sidebar, the media grid, an info pane on the right and a status bar at the
+bottom, which becomes the transfer dock while there are transfers. The look (redesigned 2026-11-18, after 0.5.0) is a compact desktop media library: graphite greys
 in dark mode, light greys in light mode, thin separators instead of boxes, and one purple accent from the
 app icon for selection and actions. Every colour is in `crates/rollcopy-app/src/palette.rs`; `theme.rs`
 paints gpui-component's theme tokens from it, so changing the accent is a one-line edit. It follows the
@@ -153,9 +153,9 @@ system light/dark setting unless one is picked.
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────┐
-│ ☰ [Copy selected (12)] [Copy new (40)]   [Save to ~/Pictures/Rollcopy 📁]  🔍____  ⟳ ⚙ ◐ │
+│ [Save to ~/Pictures/Rollcopy 📁]      🔍 Search____      [Copy selected (12)] [Copy new (40)] ⟳ ⚙ ◐ ☰ │
 ├───────────────────┬───────────────────────────────────────┬───────────────────┤
-│ LIBRARY           │ All Media  660 items          Select all  Copy all │ Info            ⇥ │
+│ LIBRARY           │ All Media                     Select all  Copy all │ Info            ⇥ │
 │  ▣ All Media  660 │ [▦ All 660][🖼 600][▶ 60][♥ 12] | Copied  Not copied   ↓ Newest first  − + | ▦ ☰ | ▯ │
 │ YEARS             ├───────────────────────────────────────┤ ┌─────────────┐  │
 │  ▸ 2026       120 │ September 2025  5 items                │ │   preview   │  │
@@ -170,12 +170,12 @@ system light/dark setting unless one is picked.
 │  iPhone 15 · iOS 27│                                       │                   │
 │  ▬▬▬▬▬▬░░ 30 GB free│                                      │                   │
 ├───────────────────┴───────────────────────────────────────┴───────────────────┤
-│ ▸ ⟳ Copying 38 of 120  ▬▬▬░░ 1.2 GB of 4.1 GB · about 3 min left  Converting IMG_0002  [Pause] ⤓ 📁 │
+│ ⟳ Copying 38 of 120  ▬▬▬░░ 1.2 GB of 4.1 GB · about 3 min left  Converting IMG_0002  [Pause] ⤓ 📁 ▴ │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 **Toolbar**
-- Left: ☰ app menu, **Copy selected (n)** and **Copy new (n)**. Middle: the **Save to** folder as a field. Right: search (Ctrl+F; the box only says that, longer hints were cut off), Reload, Preferences, theme, GitHub. The phone's name is in the sidebar, not here.
+- Left: the **Save to** folder as a field. Centre: search (Ctrl+F; the box only says that, longer hints were cut off), kept centred by giving the left and right groups equal shares of the width. Right: **Copy selected (n)**, **Copy new (n)**, Reload, Preferences, theme, GitHub and the ☰ app menu last (rearranged 2026-12-02). The phone's name is in the sidebar, not here.
 - **Save to**: shows the destination folder for the selected device. 📁 opens a folder picker. The default is `~/Pictures/Rollcopy/<device name>/`, and the choice is remembered (§8a).
 - **☰ app menu**:
   - Preferences… (Ctrl+,)
@@ -194,7 +194,7 @@ system light/dark setting unless one is picked.
 - **Blurred Hidden items and list view** (2026-11-13, at the user's request). With *Show Hidden album* on, Hidden items show a tiny, blurred copy of their thumbnail (`<thumb>.veil.jpg`, 48 px) with an 👁 button. Clicking it reveals that item until quit, until it's blurred again from the preview pane, or until the preference is turned off. No full-size image is fetched while an item is blurred. A grid/list toggle in the header switches to a list without thumbnails (name, date, size, file size, tags, copied mark); no thumbnails are requested in list mode. The choice is saved in `ui.toml`.
 
 **Centre pane: thumbnail grid**
-- A library bar above the grid: title and item count, Select all / Clear selection / Copy all; then a row of filter toggles (icon and count), Copied / Not copied, the sort menu, zoom −/+, grid/list and the info pane toggle.
+- A library bar above the grid: title, Select all / Clear selection / Copy all; then a row of filter toggles (icon and count), Copied / Not copied, the sort menu, zoom −/+, grid/list and the info pane toggle.
 - Filter toggles: All / Photos / Videos / Edited / Favourites / Live / Screenshots / Selfies, plus Copied / Not copied (click the active one again to turn it off). They combine with the sidebar selection (Videos in one month). Copied state comes from the destination folder, as for the badges.
 - Sort (menu): Date taken (default, newest first), Name, Size or Type (file extension), each either way. Items without the value go last; ties go newest first. Month headings only appear in date order.
 - Place and Location in the info panel have copy-to-clipboard buttons.
@@ -215,8 +215,16 @@ system light/dark setting unless one is picked.
 - Info: file name, type, capture date and time zone, pixel size, length, file size, edited / Live / favourite, **source app**, **camera, lens, exposure**, **place** (street address), location coordinates (no map in v1), **albums**, **what it will be saved as** (e.g. "HEIC → JPG"), and **whether it's already copied** (and where).
 - The pane is hidden until an item is selected; × closes it, and the grid then takes the full width with tiles stretched to fill each row.
 
+**Bottom: status bar** (added 2026-12-02)
+- Always there; while the transfer dock has rows, the dock takes its place.
+- Left: what's on screen ("660 items · 600 photos · 60 videos · 12.4 GB"), or the selection ("3 of 660 selected · 9.1 MB · 2 HEIC → JPG, 1 MOV → MP4"); "from the DCIM folder (…)" when the Photos database couldn't be read. Sizes are the originals on the phone: no estimate after conversion, HEIC → JPG sizes vary too much. Empty until a library is on screen: the sidebar's phone row and the guide in the middle already say what's happening, and repeating it here was noise.
+- Short messages replace that text: "Copied to the clipboard", "3 new items", "Opened …". They fade after 4–15 s (longer text stays longer); "Opening …", "Reloading …" and errors stay until replaced or an item is clicked. With the dock showing, they appear in its line.
+- Right: free space on the Save-to folder's disk, amber with "not enough for the selection" when the selection's size is larger. Read on a background thread (a network share can take long to answer), at most every 20 s.
+- Counts are cached per view and selection (`status_bar.rs`), not recounted every frame.
+- The item count, selection count and DCIM note used to be in the library bar; moved here.
+
 **Bottom: transfer dock**
-- Collapsed: one line with a status icon (spinner, paused, warning or green tick), a headline ("Copying 3 of 40", "All 40 done", "38 done · 2 failed"), an inline progress bar with size and time left, and the file being copied. The controls sit at the right end; Export error report and Open folder are icon buttons.
+- Collapsed: one line with a status icon (spinner, paused, warning or green tick), a headline ("Copying 3 of 40", "All 40 done", "38 done · 2 failed"), an inline progress bar with size and time left, and the file being copied. The controls sit at the right end; Export error report and Open folder are icon buttons, and the show/hide arrow (▴ show the list, ▾ hide it) is last. Clicking anywhere else on the bar toggles it too.
 - Expanded: a list with a status icon per item and the local time it finished. Failed rows show the reason, plus "Retry" and "Retry all failed". The header also has Pause/Resume, Clear finished, Export error report (CSV) and Open folder.
 - Each item moves through: Queued → Reading → Converting → Verifying → Done / Failed / Skipped / Overwritten.
 
