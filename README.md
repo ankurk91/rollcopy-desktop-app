@@ -8,6 +8,7 @@
 [![Latest release](https://img.shields.io/github/v/release/ankurk91/rollcopy-desktop-app)](https://github.com/ankurk91/rollcopy-desktop-app/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ankurk91/rollcopy-desktop-app/total?cacheSeconds=3600)](https://somsubhra.github.io/github-release-stats/?username=ankurk91&repository=rollcopy-desktop-app&page=1&per_page=30)
 [![Licence: MIT](https://img.shields.io/github/license/ankurk91/rollcopy-desktop-app)](LICENSE)
+[![Flatpak on FlatPark](https://img.shields.io/badge/Flatpak-FlatPark-4A90D9?logo=flatpak&logoColor=white)](https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-CE422B?logo=rust&logoColor=white)](https://www.rust-lang.org)
 
 A **Linux desktop app** that copies photos and videos from an iPhone over a USB cable, as files any

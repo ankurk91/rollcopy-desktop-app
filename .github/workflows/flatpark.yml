@@ -10,14 +10,21 @@ on:
 
 permissions: {}
 
+# FlatPark always resolves the latest release, so a newer notification
+# replaces one still running.
+concurrency:
+  group: flatpark
+  cancel-in-progress: true
+
 jobs:
   notify:
     name: Tell FlatPark about the release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     # A FlatPark hiccup must never fail a release.
     continue-on-error: true
     steps:
-      - uses: flatpark/publish-action@v1
+      - name: Notify FlatPark
+        uses: flatpark/publish-action@v1
         with:
           app-id: io.github.ankurk91.rollcopy-desktop-app
