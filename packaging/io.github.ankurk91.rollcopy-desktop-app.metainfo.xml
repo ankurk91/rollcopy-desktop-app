@@ -47,7 +47,7 @@
   <screenshots>
     <screenshot type="default">
       <caption>The library by year and month, with filters and the info pane</caption>
-      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.8.0/.github/screenshot.jpg</image>
+      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.9.0/.github/screenshot.jpg</image>
     </screenshot>
   </screenshots>
   <categories>
@@ -77,6 +77,15 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.9.0" date="2026-12-03">
+      <description>
+        <ul>
+          <li>A status bar: how many items are shown or selected, their size, what they convert to, and the free space where copies go</li>
+          <li>Toolbar rearranged: Save to on the left, search in the centre, copy buttons on the right</li>
+          <li>Double-click the picture in the info pane to open the item in the system app</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.8.0" date="2026-11-29">
       <description>
         <ul>
