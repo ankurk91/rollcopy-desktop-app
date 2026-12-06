@@ -57,6 +57,11 @@ impl MainView {
                 }
             }
             Event::Library(Ok(mut library)) => {
+                // Counts and reasons only: never words from the index.
+                match &library.phone_labels {
+                    Ok(n) => crate::applog!("phone search index: words for {n} items"),
+                    Err(why) => crate::applog!("phone search index not used: {why}"),
+                }
                 dev_repeat(&mut library);
                 let tree = LibraryTree::build(&library.assets, self.config.library.show_hidden);
                 self.keep_album_selection(&tree);

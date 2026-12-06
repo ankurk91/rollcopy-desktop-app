@@ -28,7 +28,8 @@ on the way.
 - **Browse the Photos library**: by year and month, or by **album**, with month headings in the
   grid; zoomable thumbnails; sort by date, name, size or type; keyboard navigation.
 - **Filters** for photos, videos, edited, favourites, Live Photos, screenshots and selfies, and
-  copied / not copied; **search** by name, place, album, app or camera (Ctrl+F).
+  copied / not copied; **search** by name, caption, keyword, place, album, app or camera (Ctrl+F),
+  and by what's in the photo ("dog", "beach", text in it) using the labels the iPhone itself gave it.
 - **Viewer** (Space): full-window, zoom and pan (scroll, double-click for 100%, drag), details (I),
   and *Show in folder* for items you've copied.
 - **List view** with resizable columns: names, dates and sizes without any thumbnails, quicker, and
@@ -40,7 +41,8 @@ on the way.
   entries, never in "All media" or albums. Even then, Hidden items stay blurred (in the grid, the
   preview and the viewer) until you click the 👁 on each one.
 - **Details for each item**: date and time zone, size, camera and lens, the app that saved it
-  (Camera, WhatsApp, Snapchat, …), place name, location (open it in Google Maps), albums.
+  (Camera, WhatsApp, Snapchat, …), place name, location (open it in Google Maps), albums, the
+  caption added on the phone and keywords.
 - **Android/PC-friendly copies**:
   - HEIC → JPG (keeps colour profile and EXIF, applies rotation)
   - MOV → MP4 (lossless by default; optional H.264 re-encode for old devices, using the GPU through
@@ -165,7 +167,8 @@ Linux version and phone model filled in (never the phone's name or serial). Or u
 | `~/.cache/rollcopy/` | Thumbnails (safe to delete) |
 
 The cache and state folders are readable by you only. While a phone loads, Rollcopy copies its Photos
-database (dates, places, albums) into `~/.cache/rollcopy/db/` and deletes it as soon as the library is read.
+database (dates, places, albums) and its search index into `~/.cache/rollcopy/db/` and deletes them as soon as
+the library is read.
 Full-size photos for the viewer and files you *Open* are kept in `~/.cache/rollcopy/view/` and `open/` until
 Rollcopy quits. Thumbnails stay until you reset; those of Hidden-album items are deleted unless you show that album.
 

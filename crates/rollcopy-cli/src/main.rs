@@ -248,6 +248,7 @@ async fn cmd_library(udid: Option<String>, list: bool, dcim_only: bool) -> Resul
             source: Source::DcimScan {
                 reason: "--dcim".into(),
             },
+            phone_labels: Err("--dcim".into()),
         }
     } else {
         rollcopy_library::load(&s, &cache_dir(s.udid())).await?
@@ -256,6 +257,10 @@ async fn cmd_library(udid: Option<String>, list: bool, dcim_only: bool) -> Resul
     match &lib.source {
         Source::PhotosDb => out!("Source: Photos database"),
         Source::DcimScan { reason } => out!("Source: DCIM scan ({reason})"),
+    }
+    match &lib.phone_labels {
+        Ok(n) => out!("Phone search index: words for {n} items"),
+        Err(why) => out!("Phone search index: not used ({why})"),
     }
     let (trashed, shown): (Vec<&Asset>, Vec<&Asset>) = lib.assets.iter().partition(|a| a.trashed);
     let count = |k| shown.iter().filter(|a| a.kind == k).count();

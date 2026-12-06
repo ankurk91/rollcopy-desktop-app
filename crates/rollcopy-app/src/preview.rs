@@ -267,6 +267,9 @@ pub(crate) fn info_rows(
     cx: &mut Context<MainView>,
 ) -> impl IntoElement {
     let mut details: Vec<(&str, String)> = Vec::new();
+    if let Some(caption) = &a.caption {
+        details.push(("Caption", caption.clone()));
+    }
     let kind = match (a.kind, a.duration_secs) {
         (MediaKind::Photo, _) if a.live_photo => "Live Photo (saved as a still)".to_owned(),
         _ => kind_label(a),
@@ -319,6 +322,9 @@ pub(crate) fn info_rows(
     if !a.albums.is_empty() {
         source.push(("Albums", a.albums.join(", ")));
     }
+    if !a.keywords.is_empty() {
+        source.push(("Keywords", a.keywords.join(", ")));
+    }
 
     let mut location: Vec<(&str, String)> = Vec::new();
     if let Some(place) = &a.place {
@@ -358,8 +364,9 @@ pub(crate) fn info_rows(
     let map_link = a.location.map(|(lat, lon)| google_maps_url(lat, lon));
     let copied_green = crate::palette::hsla(crate::palette::COPIED);
     let row = |k: &'static str, v: String| {
-        // Place and coordinates can be copied (gpui text isn't selectable).
-        let copyable = matches!(k, "Place" | "Location");
+        // Caption, place and coordinates can be copied (gpui text isn't
+        // selectable).
+        let copyable = matches!(k, "Caption" | "Place" | "Location");
         let text = v.clone();
         let is_copied = k == "Status" && v == "Copied";
         h_flex()

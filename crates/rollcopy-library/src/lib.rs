@@ -3,6 +3,7 @@
 
 mod asset;
 mod load;
+pub mod phone_search;
 pub mod photos_db;
 
 pub use asset::{Asset, MediaKind, SavePlan, kind_from_extension};

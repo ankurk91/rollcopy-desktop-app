@@ -30,7 +30,7 @@ pub enum DbError {
     Schema(String),
 }
 
-fn columns(conn: &Connection, table: &str) -> rusqlite::Result<HashSet<String>> {
+pub(crate) fn columns(conn: &Connection, table: &str) -> rusqlite::Result<HashSet<String>> {
     let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
     let names = stmt.query_map([], |r| r.get::<_, String>(1))?;
     names.collect()
@@ -73,6 +73,10 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
     let join = attrs.contains("ZASSET");
     let ext = columns(&conn, "ZEXTENDEDATTRIBUTES").unwrap_or_default();
     let join_ext = ext.contains("ZASSET");
+    // Captions (iOS 14+): one row per captioned item, pointing back at its
+    // attributes row (verified on iOS 27).
+    let desc = columns(&conn, "ZASSETDESCRIPTION").unwrap_or_default();
+    let join_desc = join && desc.contains("ZASSETATTRIBUTES") && desc.contains("ZLONGDESCRIPTION");
 
     // Each optional column becomes `NULL` when missing, keeping indexes fixed.
     let col = |name: &str| {
@@ -100,8 +104,8 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
         "SELECT a.ZDIRECTORY, a.ZFILENAME, {kind}, {subtype}, {date}, {tz}, {w}, {h}, {dur},
                 {fav}, {hidden}, {trashed}, {lat}, {lon}, {size},
                 a.Z_PK, {app}, {place}, {make}, {model}, {lens}, {iso}, {aperture},
-                {shutter}, {focal}, {adjusted}
-         FROM ZASSET a {join_clause} {ext_clause}
+                {shutter}, {focal}, {adjusted}, {caption}, {uuid}
+         FROM ZASSET a {join_clause} {ext_clause} {desc_clause}
          WHERE a.ZDIRECTORY IS NOT NULL AND a.ZFILENAME IS NOT NULL
          ORDER BY {order}",
         kind = col("ZKIND"),
@@ -127,6 +131,17 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
         shutter = extc("ZSHUTTERSPEED"),
         focal = extc("ZFOCALLENGTH"),
         adjusted = col("ZADJUSTMENTTIMESTAMP"),
+        uuid = col("ZUUID"),
+        caption = if join_desc {
+            "d.ZLONGDESCRIPTION"
+        } else {
+            "NULL"
+        },
+        desc_clause = if join_desc {
+            "LEFT JOIN ZASSETDESCRIPTION d ON d.ZASSETATTRIBUTES = x.Z_PK"
+        } else {
+            ""
+        },
         ext_clause = if join_ext {
             "LEFT JOIN ZEXTENDEDATTRIBUTES e ON e.ZASSET = a.Z_PK"
         } else {
@@ -145,6 +160,7 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
     );
 
     let albums = read_albums(&conn).unwrap_or_default();
+    let keywords = read_keywords(&conn).unwrap_or_default();
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], row_to_asset)?;
     let mut out = Vec::new();
@@ -152,6 +168,9 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
         if let Some((pk, mut asset)) = r? {
             if let Some(names) = albums.get(&pk) {
                 asset.albums = names.clone();
+            }
+            if let Some(words) = keywords.get(&pk) {
+                asset.keywords = words.clone();
             }
             out.push(asset);
         }
@@ -212,6 +231,58 @@ fn read_albums(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>>>
     for row in rows {
         let (pk, title) = row?;
         out.entry(pk).or_default().push(title);
+    }
+    Ok(out)
+}
+
+/// Keywords per asset primary key. They hang off the attributes row
+/// through a `Z_<n>KEYWORDS` join table (`Z_1KEYWORDS` with
+/// `Z_1ASSETATTRIBUTES` and `Z_53KEYWORDS` on iOS 27); empty if any piece
+/// is missing.
+fn read_keywords(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>>> {
+    let mut out: HashMap<i64, Vec<String>> = HashMap::new();
+    let kw = columns(conn, "ZKEYWORD").unwrap_or_default();
+    let attrs = columns(conn, "ZADDITIONALASSETATTRIBUTES").unwrap_or_default();
+    if !kw.contains("ZTITLE") || !attrs.contains("ZASSET") {
+        return Ok(out);
+    }
+    let tables: Vec<String> = conn
+        .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'Z\\_%KEYWORDS' ESCAPE '\\'",
+        )?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    // Only names that pass `is_numbered`: they go into the SQL below.
+    let found = tables
+        .iter()
+        .filter(|t| is_numbered(t, "KEYWORDS"))
+        .find_map(|t| {
+            let cols = columns(conn, t).ok()?;
+            let attr = cols
+                .iter()
+                .find(|c| is_numbered(c, "ASSETATTRIBUTES"))?
+                .clone();
+            let word = cols.iter().find(|c| is_numbered(c, "KEYWORDS"))?.clone();
+            Some((t.clone(), attr, word))
+        });
+    let Some((table, attr_col, word_col)) = found else {
+        return Ok(out);
+    };
+    let sql = format!(
+        "SELECT x.ZASSET, k.ZTITLE FROM {table} j
+         JOIN ZADDITIONALASSETATTRIBUTES x ON x.Z_PK = j.{attr_col}
+         JOIN ZKEYWORD k ON k.Z_PK = j.{word_col}
+         WHERE x.ZASSET IS NOT NULL AND k.ZTITLE IS NOT NULL
+         ORDER BY k.ZTITLE"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+    for row in rows {
+        let (pk, title) = row?;
+        let title = title.trim();
+        if !title.is_empty() {
+            out.entry(pk).or_default().push(title.to_owned());
+        }
     }
     Ok(out)
 }
@@ -343,6 +414,12 @@ fn row_to_asset(r: &Row<'_>) -> rusqlite::Result<Option<(i64, Asset)>> {
     a.edited_at = r
         .get::<_, Option<f64>>(25)?
         .map(|s| (s + APPLE_EPOCH_OFFSET) as i64);
+    a.caption = r
+        .get::<_, Option<String>>(26)?
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty());
+    // Only links the phone's search index; a missing or odd id isn't fatal.
+    a.uuid = r.get::<_, Option<String>>(27).ok().flatten();
     Ok(Some((pk, a)))
 }
 
@@ -449,6 +526,43 @@ mod tests {
             b.albums.is_empty(),
             "key-asset links are not album membership"
         );
+    }
+
+    /// Captions and keywords in the iOS 27 layout. Attribute rows have their
+    /// own ids, so a join on the wrong column finds nothing.
+    #[test]
+    fn reads_captions_and_keywords() {
+        let d = db(
+            &format!(
+                "{FULL}
+                CREATE TABLE ZASSETDESCRIPTION (Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER,
+                    Z_OPT INTEGER, ZASSETATTRIBUTES INTEGER, ZLONGDESCRIPTION TEXT);
+                CREATE TABLE ZKEYWORD (Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, Z_OPT INTEGER,
+                    ZSHORTCUT TEXT, ZTITLE TEXT, ZUUID TEXT);
+                CREATE TABLE Z_1KEYWORDS (Z_1ASSETATTRIBUTES INTEGER, Z_53KEYWORDS INTEGER);"
+            ),
+            "INSERT INTO ZASSET (Z_PK, ZDIRECTORY, ZFILENAME, ZKIND) VALUES
+                (1,'DCIM/100APPLE','IMG_0001.HEIC',0),(2,'DCIM/100APPLE','IMG_0002.JPG',0),
+                (3,'DCIM/100APPLE','IMG_0003.JPG',0);
+             INSERT INTO ZADDITIONALASSETATTRIBUTES (Z_PK, ZASSET) VALUES (11,1),(12,2),(13,3);
+             INSERT INTO ZASSETDESCRIPTION VALUES
+                (21,0,0,11,'  Sunset at the lake
+from the pier  '),(22,0,0,12,'   ');
+             INSERT INTO ZKEYWORD VALUES (31,0,0,NULL,'travel',NULL),(32,0,0,NULL,'beach',NULL),
+                (33,0,0,NULL,' ',NULL);
+             INSERT INTO Z_1KEYWORDS VALUES (11,31),(11,32),(13,33);",
+        );
+        let assets = read_assets(&d.path().join("Photos.sqlite")).unwrap();
+        let by = |n: &str| assets.iter().find(|a| a.filename == n).unwrap();
+        let a = by("IMG_0001.HEIC");
+        assert_eq!(
+            a.caption.as_deref(),
+            Some("Sunset at the lake\nfrom the pier")
+        );
+        assert_eq!(a.keywords, vec!["beach".to_owned(), "travel".to_owned()]);
+        // A blank caption or keyword counts as none.
+        assert_eq!(by("IMG_0002.JPG").caption, None);
+        assert!(by("IMG_0003.JPG").keywords.is_empty());
     }
 
     #[test]

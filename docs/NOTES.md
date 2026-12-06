@@ -41,7 +41,14 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   means no location**, not NULL), time zone offset in `ZADDITIONALASSETATTRIBUTES`, `ZIMPORTEDBYDISPLAYNAME`
   (source app), camera/lens in `ZEXTENDEDATTRIBUTES`, place name in `ZREVERSELOCATIONDATA` (an
   NSKeyedArchiver plist), albums through a join table found by `Z_<n>ALBUMS`/`Z_<n>ASSETS` columns
-  with `ZKIND = 2`, edit time in `ZADJUSTMENTTIMESTAMP`.
+  with `ZKIND = 2`, edit time in `ZADJUSTMENTTIMESTAMP`. Captions in `ZASSETDESCRIPTION.ZLONGDESCRIPTION`,
+  joined on `ZASSETATTRIBUTES` = `ZADDITIONALASSETATTRIBUTES.Z_PK` (not the asset's pk). Keywords in
+  `ZKEYWORD.ZTITLE`, through a `Z_<n>KEYWORDS` table whose other column points at
+  `ZADDITIONALASSETATTRIBUTES` too (`Z_<n>ASSETATTRIBUTES`).
+- The phone's Photos search index is `PhotoData/Caches/search/leo.sqlite` (not `psi.sqlite` on iOS 27):
+  `items.identifier` = `ZASSET.ZUUID`, `items.lexeme_ids` = little-endian u32 ids into `lexicon`.
+  `lexicon_fts` uses Apple's own `LEONLTokenizer`, so don't query it (SQLite errors "no such
+  tokenizer"); read `lexicon` directly. Undocumented: treat it as optional (PLAN §3).
 - Edited items: the rendered version is at `PhotoData/Mutations/<dir>/<stem>/Adjustments/FullSizeRender.*`.
 - Thumbnails: the phone's own `PhotoData/Thumbnails/V2/<dir>/<file>/5005.JPG` (480×360 photos,
   640×360 videos). Anything larger than ~300 px on screen looks soft; full-size needs the original.

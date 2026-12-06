@@ -5,13 +5,21 @@ use chrono::{DateTime, Utc};
 use rollcopy_device::{DeviceError, EntryKind, MediaFs, Session};
 
 use crate::asset::{Asset, MediaKind, kind_from_extension};
-use crate::photos_db;
+use crate::{phone_search, photos_db};
 
 /// Files fetched from `/PhotoData`. The `-shm` index is never copied: it
 /// only describes the phone's live WAL and could mislead SQLite here.
 const DB_FILES: [&str; 2] = ["Photos.sqlite", "Photos.sqlite-wal"];
-/// Local files removed before a fetch and after reading.
-const LOCAL_FILES: [&str; 3] = ["Photos.sqlite", "Photos.sqlite-wal", "Photos.sqlite-shm"];
+/// Local files removed before a fetch and after reading: the Photos
+/// database and the phone's search index.
+const LOCAL_FILES: [&str; 6] = [
+    "Photos.sqlite",
+    "Photos.sqlite-wal",
+    "Photos.sqlite-shm",
+    "leo.sqlite",
+    "leo.sqlite-wal",
+    "leo.sqlite-shm",
+];
 /// Fetches tried when the database changes on the phone while it's copied.
 const SNAPSHOT_TRIES: usize = 3;
 
@@ -29,6 +37,9 @@ pub enum Source {
 pub struct Library {
     pub assets: Vec<Asset>,
     pub source: Source,
+    /// The phone's search index: how many items got words from it, or why
+    /// it wasn't used. Never stops the library from loading.
+    pub phone_labels: Result<usize, String>,
 }
 
 /// Copies `Photos.sqlite` and its `-wal` from the phone into `dest_dir`
@@ -119,6 +130,45 @@ async fn read_from_db(
         }
     }
     Ok(Err(last))
+}
+
+/// Copies the phone's search index (when there is one) and reads its words.
+/// Any problem, including a file Apple renamed or removed, is returned as a
+/// reason and only means search works without them. The copy is deleted
+/// afterwards, also when the load is cancelled.
+async fn read_phone_search(
+    fs: &mut MediaFs,
+    dir: &Path,
+) -> Result<HashMap<String, String>, String> {
+    let _cleanup = RemoveDbOnDrop(dir);
+    tokio::fs::create_dir_all(dir)
+        .await
+        .map_err(|e| e.to_string())?;
+    for name in phone_search::INDEX_FILES {
+        let remote = format!("{}/{name}", phone_search::INDEX_DIR);
+        match fs.stat(&remote).await {
+            Ok(_) => {}
+            // No WAL just means everything is in the main file.
+            Err(DeviceError::NotFound(_)) if name.ends_with("-wal") => continue,
+            Err(DeviceError::NotFound(_)) => return Err("not on this phone".into()),
+            Err(e) => return Err(e.to_string()),
+        }
+        let part = dir.join(format!("{name}.part"));
+        fs.copy_to_local(&remote, &part, |_| {})
+            .await
+            .map_err(|e| e.to_string())?;
+        tokio::fs::rename(&part, dir.join(name))
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    let path = dir.join(phone_search::INDEX_FILES[0]);
+    tokio::task::spawn_blocking(move || {
+        photos_db::prepare(&path)?;
+        phone_search::read_labels(&path)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 /// Finds edited versions: `PhotoData/Mutations/<dir>/<stem>/Adjustments/
@@ -252,6 +302,11 @@ pub async fn load(session: &Session, cache_dir: &Path) -> Result<Library, Device
     let mut fs = session.media().await?;
 
     let from_db = read_from_db(&mut fs, cache_dir).await?;
+    // Only items from the database have the ids the index uses.
+    let labels = match &from_db {
+        Ok(a) if !a.is_empty() => read_phone_search(&mut fs, cache_dir).await,
+        _ => Err("no Photos database".into()),
+    };
 
     let (mut assets, source) = match from_db {
         Ok(a) if !a.is_empty() => (a, Source::PhotosDb),
@@ -269,7 +324,12 @@ pub async fn load(session: &Session, cache_dir: &Path) -> Result<Library, Device
     let dirs: BTreeSet<String> = assets.iter().map(|a| a.directory.clone()).collect();
     let edits = scan_edits(&mut fs, &dirs).await?;
     apply_edits(&mut assets, &edits);
-    Ok(Library { assets, source })
+    let phone_labels = labels.map(|l| phone_search::attach_labels(&mut assets, &l));
+    Ok(Library {
+        assets,
+        source,
+        phone_labels,
+    })
 }
 
 #[cfg(test)]
@@ -283,7 +343,13 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("db/u");
         std::fs::create_dir_all(&dir).unwrap();
-        for f in ["Photos.sqlite", "Photos.sqlite-wal", "Photos.sqlite.part"] {
+        for f in [
+            "Photos.sqlite",
+            "Photos.sqlite-wal",
+            "Photos.sqlite.part",
+            "leo.sqlite",
+            "leo.sqlite-wal.part",
+        ] {
             std::fs::write(dir.join(f), b"x").unwrap();
         }
         drop(super::RemoveDbOnDrop(&dir));

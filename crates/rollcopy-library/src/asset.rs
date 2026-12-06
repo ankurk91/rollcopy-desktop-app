@@ -52,6 +52,16 @@ pub struct Asset {
     pub place: Option<String>,
     /// User albums the item is in.
     pub albums: Vec<String>,
+    /// The caption added on the phone ("Add a Caption"), Photos DB only.
+    pub caption: Option<String>,
+    /// Keywords (added in Photos on a Mac, synced through iCloud), sorted.
+    pub keywords: Vec<String>,
+    /// The Photos database's id for the item (`ZASSET.ZUUID`).
+    pub uuid: Option<String>,
+    /// Words the phone's own search knows the item by (scenes it
+    /// recognised, text in the photo, people, places…), lowercase, one
+    /// space between words. Empty when the phone's index wasn't readable.
+    pub phone_labels: String,
 }
 
 impl Asset {
@@ -80,6 +90,10 @@ impl Asset {
             exposure: None,
             place: None,
             albums: Vec::new(),
+            caption: None,
+            keywords: Vec::new(),
+            uuid: None,
+            phone_labels: String::new(),
         }
     }
 
@@ -127,6 +141,9 @@ impl Asset {
         m.camera = self.camera.clone();
         m.place = self.place.clone();
         m.albums = self.albums.clone();
+        m.caption = self.caption.clone();
+        m.keywords = self.keywords.clone();
+        m.phone_labels = self.phone_labels.clone();
         Some(m)
     }
 

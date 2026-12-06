@@ -375,7 +375,7 @@ impl MainView {
                 IconName::Search,
                 "Nothing matches your search",
                 format!(
-                    "No item here has \"{}\" in its name, place, album, app or camera.",
+                    "No item here has \"{}\" in its name, caption, keywords, place, album, app, camera or the phone's own labels.",
                     self.query.trim()
                 ),
             )

@@ -49,7 +49,10 @@ pub(crate) const SHORTCUTS: &[(&str, &str)] = &[
         "Space / Enter / double-click",
         "View the item full-window (videos: open the player)",
     ),
-    ("Ctrl+F", "Search by name, place, album, app or camera"),
+    (
+        "Ctrl+F",
+        "Search by name, caption, keyword, place, album, app, camera or what's in the photo",
+    ),
     (
         "Ctrl+= / Ctrl+− / Ctrl+0",
         "Bigger / smaller / default thumbnails (or Ctrl+scroll)",
