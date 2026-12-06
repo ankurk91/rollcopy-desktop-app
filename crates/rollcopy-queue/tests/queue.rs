@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -384,6 +384,86 @@ async fn cancel_stops_a_hung_job_and_cleans_up() {
     // Temp files go with the cancelled tasks.
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(walk(dest.path()), Vec::<PathBuf>::new());
+}
+
+/// Review N4: quitting stops the queue. Nothing more starts, the running
+/// jobs end as Cancelled with no failure record, and no temporary file is
+/// left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn shutdown_stops_the_queue_without_recording_failures() {
+    let dest = tempfile::tempdir().unwrap();
+    let staging = tempfile::tempdir().unwrap();
+    let state = tempfile::tempdir().unwrap();
+    let db = state.path().join("history.db");
+    let mut s = Settings::new(dest.path().to_path_buf());
+    s.layout = Layout::Flat;
+    let phone = FakePhone::with(&[
+        ("/DCIM/100APPLE/IMG_0001.JPG", b"one"),
+        ("/DCIM/100APPLE/IMG_0002.JPG", b"two"),
+        ("/DCIM/100APPLE/IMG_0003.JPG", b"three"),
+    ]);
+    phone.hang.store(true, Ordering::SeqCst);
+    let history = rollcopy_queue::History::open(&db).unwrap();
+    let (tx, mut events) = mpsc::unbounded_channel();
+    let queue =
+        rollcopy_queue::spawn_with(phone, s, staging.path().to_path_buf(), Some(history), tx);
+    queue.send(QueueCommand::DeviceReady(UDID.to_owned()));
+    queue.send(QueueCommand::Add {
+        udid: UDID.to_owned(),
+        assets: vec![
+            photo("DCIM/100APPLE", "IMG_0001.JPG", 1_700_000_000),
+            photo("DCIM/100APPLE", "IMG_0002.JPG", 1_700_000_100),
+            photo("DCIM/100APPLE", "IMG_0003.JPG", 1_700_000_200),
+        ],
+    });
+    // Both workers stuck mid-read; the third item waits for a free one.
+    let parts = |d: &Path| {
+        walk(d)
+            .iter()
+            .filter(|p| p.to_string_lossy().ends_with(".part"))
+            .count()
+    };
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while parts(dest.path()) < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("jobs never started");
+
+    let (done, stopped) = std::sync::mpsc::channel();
+    queue.send(QueueCommand::Shutdown { done });
+    tokio::task::spawn_blocking(move || stopped.recv_timeout(Duration::from_secs(2)))
+        .await
+        .unwrap()
+        .expect("the queue didn't acknowledge the shutdown");
+    // Stopping the two jobs frees both workers: the third must still not
+    // start. Wait long enough that it would have.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let (mut started, mut finished) = (HashSet::new(), HashMap::new());
+    while let Ok(ev) = events.try_recv() {
+        if let QueueEvent::State { id, state } = ev {
+            if state == JobState::Reading {
+                started.insert(id);
+            }
+            if state.is_finished() {
+                finished.insert(id, state);
+            }
+        }
+    }
+    assert_eq!(started.len(), 2, "a job started after the shutdown");
+    assert_eq!(finished.len(), 2, "{finished:?}");
+    assert!(
+        finished.values().all(|s| *s == JobState::Cancelled),
+        "{finished:?}"
+    );
+    assert_eq!(walk(dest.path()), Vec::<PathBuf>::new());
+    let failures = rollcopy_queue::History::open(&db)
+        .unwrap()
+        .failures(10)
+        .unwrap();
+    assert!(failures.is_empty(), "{failures:?}");
 }
 
 /// Audit REL-06: not enough space pauses the queue instead of failing items.

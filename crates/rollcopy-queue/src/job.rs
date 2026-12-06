@@ -18,6 +18,9 @@ const PROGRESS_EVERY: std::time::Duration = std::time::Duration::from_millis(100
 pub(crate) enum JobError {
     /// Phone gone, locked out, or the link dropped: pause, don't fail.
     Connection(String),
+    /// Stopped on purpose (Cancel, or the app quitting): not a failure, so
+    /// never retried or written to the failure history (review N4).
+    Cancelled,
     Failed {
         stage: Stage,
         error: String,
@@ -270,14 +273,13 @@ async fn run_inner(
                 spec.settings.jpeg_quality,
             );
             let cancel = spec.cancel.clone();
-            blocking(move || rollcopy_convert::heic_to_jpeg_with(&src, &dst, q, &cancel))
-                .await
-                .map_err(|e| failed(Stage::Convert, e))?;
+            blocking(Stage::Convert, move || {
+                rollcopy_convert::heic_to_jpeg_with(&src, &dst, q, &cancel)
+            })
+            .await?;
             state(JobState::Verifying);
             let dst = part.to_path_buf();
-            blocking(move || rollcopy_convert::verify_jpeg(&dst))
-                .await
-                .map_err(|e| failed(Stage::Verify, e))?;
+            blocking(Stage::Verify, move || rollcopy_convert::verify_jpeg(&dst)).await?;
         }
         Work::VideoToMp4 => {
             state(JobState::Converting);
@@ -287,18 +289,18 @@ async fn run_inner(
                 spec.settings.video_mode,
             );
             let cancel = spec.cancel.clone();
-            let source_info = blocking(move || {
+            let source_info = blocking(Stage::Convert, move || {
                 let info = rollcopy_convert::probe(&src)?;
                 rollcopy_convert::to_mp4_with_info(&src, &dst, mode, &info, &cancel)?;
                 Ok(info)
             })
-            .await
-            .map_err(|e| failed(Stage::Convert, e))?;
+            .await?;
             state(JobState::Verifying);
             let dst = part.to_path_buf();
-            blocking(move || rollcopy_convert::verify_mp4(&dst, source_info.duration_secs))
-                .await
-                .map_err(|e| failed(Stage::Verify, e))?;
+            blocking(Stage::Verify, move || {
+                rollcopy_convert::verify_mp4(&dst, source_info.duration_secs)
+            })
+            .await?;
         }
     }
 
@@ -306,15 +308,14 @@ async fn run_inner(
     if let Some(when) = spec.asset.captured {
         let t = SystemTime::from(when);
         let p = part.to_path_buf();
-        blocking(move || {
+        blocking(Stage::Write, move || {
             std::fs::File::options()
                 .write(true)
                 .open(&p)
                 .and_then(|f| f.set_modified(t))
                 .map_err(rollcopy_convert::ConvertError::Io)
         })
-        .await
-        .map_err(|e| failed(Stage::Write, e))?;
+        .await?;
     }
     let dest = spec.dest.clone();
     let overwrite = spec.overwrite;
@@ -349,7 +350,7 @@ fn persist_unless_cancelled(
     cancel: &rollcopy_convert::Cancel,
 ) -> Result<Result<(), tempfile::PathPersistError>, JobError> {
     if cancel.is_cancelled() {
-        return Err(failed(Stage::Write, "cancelled"));
+        return Err(JobError::Cancelled);
     }
     Ok(persist_into(
         part,
@@ -440,13 +441,17 @@ fn sync_parent(path: &Path) {
     let _ = path;
 }
 
+/// Runs conversion work on a blocking thread. A cancelled conversion is
+/// [`JobError::Cancelled`], anything else a failure at `stage`.
 async fn blocking<T: Send + 'static>(
+    stage: Stage,
     f: impl FnOnce() -> Result<T, rollcopy_convert::ConvertError> + Send + 'static,
-) -> Result<T, String> {
+) -> Result<T, JobError> {
     match tokio::task::spawn_blocking(f).await {
         Ok(Ok(v)) => Ok(v),
-        Ok(Err(e)) => Err(e.to_string()),
-        Err(join) => Err(join.to_string()),
+        Ok(Err(rollcopy_convert::ConvertError::Cancelled)) => Err(JobError::Cancelled),
+        Ok(Err(e)) => Err(failed(stage, e)),
+        Err(join) => Err(failed(stage, join)),
     }
 }
 
@@ -468,7 +473,7 @@ mod tests {
             false,
             &cancel,
         );
-        assert!(r.is_err());
+        assert!(matches!(r, Err(super::JobError::Cancelled)));
         assert!(!dest.exists() && !part.exists());
     }
 

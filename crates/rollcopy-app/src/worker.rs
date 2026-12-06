@@ -221,6 +221,9 @@ pub struct Worker {
     pub commands: async_channel::Sender<Command>,
     /// Tray status updates from the UI.
     pub tray: async_channel::Sender<crate::tray::TrayState>,
+    /// The transfer queue, once the device thread has started it; quitting
+    /// stops it through this (review N4).
+    pub queue: std::sync::Arc<std::sync::OnceLock<QueueHandle>>,
 }
 
 impl CachePaths {
@@ -248,6 +251,8 @@ pub fn spawn(paths: CachePaths) -> Worker {
     let (ev_tx, ev_rx) = async_channel::unbounded();
     let (cmd_tx, cmd_rx) = async_channel::unbounded();
     let (tray_tx, tray_rx) = async_channel::unbounded();
+    let queue_slot = std::sync::Arc::new(std::sync::OnceLock::new());
+    let queue_for_thread = queue_slot.clone();
     #[expect(
         clippy::expect_used,
         reason = "the app can't work without its device thread"
@@ -272,6 +277,7 @@ pub fn spawn(paths: CachePaths) -> Worker {
                 tokio::spawn(crate::instance::serve(ev_tx.clone()));
                 start_tray(tray_rx, ev_tx.clone());
                 let queue = start_queue(&paths, ev_tx.clone());
+                let _ = queue_for_thread.set(queue.clone());
                 let loads = Loader::default();
                 let (rest_tx, rest_rx) = async_channel::unbounded();
                 tokio::spawn(route_commands(cmd_rx, queue.clone(), rest_tx));
@@ -289,6 +295,7 @@ pub fn spawn(paths: CachePaths) -> Worker {
         events: ev_rx,
         commands: cmd_tx,
         tray: tray_tx,
+        queue: queue_slot,
     }
 }
 

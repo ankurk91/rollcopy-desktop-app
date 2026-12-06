@@ -183,6 +183,7 @@ fn main() {
     let _relay = flatpak::start_relay();
     let worker = worker::spawn(paths.clone());
     let paths_at_exit = paths.clone();
+    let queue_at_exit = worker.queue.clone();
 
     gpui_kit::application().with_assets(Assets).run(move |cx| {
         gpui_kit::init(cx);
@@ -205,12 +206,25 @@ fn main() {
             .detach();
         });
         cx.on_action(|_: &view::Quit, cx| cx.quit());
-        // At quit: stop conversions (a child ffmpeg outlives its parent),
-        // remove this session's unfinished copies, then the session-only
-        // files (viewer images, opened files). Synchronous: gpui gives the
-        // returned future only 200 ms (review C4).
+        // At quit: stop the copy queue (it starts nothing more, and its
+        // running jobs end as Cancelled, not as recorded failures), stop
+        // conversions (a child ffmpeg outlives its parent), remove this
+        // session's unfinished copies, then the session-only files (viewer
+        // images, opened files). In that order, so no job creates a
+        // temporary file after the sweep. Synchronous: gpui gives the
+        // returned future only 200 ms (reviews C4, N4).
         cx.on_app_quit(move |cx| {
             prefs::Prefs::flush_ui(cx);
+            if let Some(queue) = queue_at_exit.get() {
+                let (done, stopped) = std::sync::mpsc::channel();
+                queue.send(rollcopy_queue::QueueCommand::Shutdown { done });
+                if stopped
+                    .recv_timeout(std::time::Duration::from_millis(300))
+                    .is_err()
+                {
+                    applog!("the copy queue didn't stop in time at quit");
+                }
+            }
             if !rollcopy_convert::shutdown(std::time::Duration::from_millis(500)) {
                 applog!("a conversion was still running at quit");
             }

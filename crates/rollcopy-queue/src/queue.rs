@@ -129,6 +129,13 @@ pub enum QueueCommand {
     DeviceGone,
     /// Forget finished jobs (Done/Skipped/Overwritten/Cancelled).
     ClearFinished,
+    /// The app is quitting (review N4): start nothing more, stop the running
+    /// jobs (shown as Cancelled, never written to the failure history), then
+    /// send on `done`. The app waits for that before removing this
+    /// session's temporary files, so no job creates one afterwards.
+    Shutdown {
+        done: std::sync::mpsc::Sender<()>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -252,6 +259,7 @@ pub fn spawn_with<O: Opener>(
         device_paused: None,
         ready_udid: None,
         next_id: 1,
+        stopping: false,
     };
     tokio::spawn(manager.run(rx));
     QueueHandle { tx }
@@ -305,6 +313,8 @@ struct Manager<O: Opener> {
     device_paused: Option<String>,
     ready_udid: Option<String>,
     next_id: JobId,
+    /// Set by [`QueueCommand::Shutdown`]: nothing more is started.
+    stopping: bool,
 }
 
 impl<O: Opener> Manager<O> {
@@ -501,6 +511,17 @@ impl<O: Opener> Manager<O> {
                 self.ready_udid = None;
                 self.conns.clear();
             }
+            QueueCommand::Shutdown { done } => {
+                self.stopping = true;
+                self.stop_probe();
+                let mut running: Vec<JobId> = self.running.keys().copied().collect();
+                running.sort_unstable();
+                for id in running {
+                    self.cancel(id);
+                }
+                self.pending.clear();
+                let _ = done.send(());
+            }
             QueueCommand::ClearFinished => {
                 let ids: Vec<JobId> = self
                     .jobs
@@ -610,7 +631,7 @@ impl<O: Opener> Manager<O> {
 
     /// Starts jobs while there is a free worker and nothing is paused.
     fn dispatch(&mut self, done_tx: &UnboundedSender<Done<O::Media>>) {
-        while self.running.len() < WORKERS && self.pause_reason().is_none() {
+        while !self.stopping && self.running.len() < WORKERS && self.pause_reason().is_none() {
             let Some(id) = self.pending.pop_front() else {
                 break;
             };
@@ -785,6 +806,9 @@ impl<O: Opener> Manager<O> {
                     JobState::Done
                 },
             ),
+            // Stopped on purpose; also when the app's quitting stopped its
+            // conversion before the queue heard of it (review N4).
+            Err(JobError::Cancelled) => self.set_state(id, JobState::Cancelled),
             Err(JobError::Connection(msg)) => {
                 // Back to the front of the queue; resume when the phone is back.
                 self.conns.clear();
