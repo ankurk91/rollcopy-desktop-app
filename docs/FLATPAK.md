@@ -27,14 +27,24 @@ by `/.flatpak-info`) Rollcopy:
 1. points all phone access at a relay socket in its runtime folder,
    `$XDG_RUNTIME_DIR/app/$FLATPAK_ID/usbmuxd`, which every sandbox of the
    app shares;
-2. while that relay doesn't answer, asks the Flatpak portal for a fresh
-   sandbox (`flatpak-spawn`, never `--host`) running
-   `rollcopy --usbmuxd-relay`. A fresh sandbox sees the current usbmuxd
-   socket. The relay passes bytes through and adds no way to change the
-   phone;
+2. while that relay doesn't answer **and an Apple device is on the USB
+   bus**, asks the Flatpak portal for a fresh sandbox (`flatpak-spawn`,
+   never `--host`) running `rollcopy --usbmuxd-relay`. A fresh sandbox sees
+   the current usbmuxd socket. The relay passes bytes through and adds no
+   way to change the phone;
 3. the relay ends when its usbmuxd socket goes stale (re-plug) or when the
    app is gone (it watches a lock the app holds), and the app starts a new
    one within 3 seconds.
+
+With no phone plugged in, usbmuxd has no socket and a helper would exit at
+once, so the app doesn't start any: it reads `/sys/bus/usb/devices` for
+Apple's vendor ID (05ac) every 3 seconds instead. Flatpak shows that folder
+read-only in every sandbox, even without device access (checked
+2026-12-06 with `--nodevice=all`). Until 0.9.0 the app started a sandbox
+every 3 seconds whenever no phone was plugged in (review N3). If helpers keep
+failing with a phone plugged in (usbmuxd not installed on the host), the
+wait between them grows from 3 to 30 seconds; focusing the window tries again
+at once.
 
 Tested by hand: plugged in after start, unplugged and re-plugged while
 running, the phone came back within a second each time, with no restart.

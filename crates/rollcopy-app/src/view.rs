@@ -287,6 +287,12 @@ impl MainView {
                 }
             }
         });
+        // Back at the window: in Flatpak, retry the phone relay now.
+        let activation = cx.observe_window_activation(window, |_, window, _| {
+            if window.is_window_active() {
+                crate::flatpak::wake_relay();
+            }
+        });
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             theme::apply(this.config.app.theme.into(), window, cx);
             this.sync_tray(cx);
@@ -425,7 +431,7 @@ impl MainView {
             was_active: false,
             notified_pause: None,
             _tasks: vec![task],
-            _subscriptions: vec![appearance, prefs, searched],
+            _subscriptions: vec![appearance, prefs, searched, activation],
         };
         this.maybe_check_on_startup(cx);
         this
