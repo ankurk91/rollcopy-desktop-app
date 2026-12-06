@@ -5622,6 +5622,7 @@ dependencies = [
  "futures-lite",
  "gpui-kit",
  "gpui-kit-assets",
+ "image",
  "ksni",
  "resvg 0.50.0",
  "rollcopy-convert",

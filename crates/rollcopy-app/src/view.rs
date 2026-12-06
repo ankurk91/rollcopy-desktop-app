@@ -162,6 +162,8 @@ pub struct MainView {
     pub(crate) viewer_info: bool,
     /// Full-size photos for the viewer, by device path.
     pub(crate) full: HashMap<String, crate::viewer::Full>,
+    /// Screen-sized and decoded viewer images.
+    pub(crate) viewer_images: crate::viewer::ViewerImages,
     /// Hidden-album items the user chose to see this session, by device
     /// path. Others show blurred.
     pub(crate) revealed: HashSet<String>,
@@ -370,6 +372,7 @@ impl MainView {
             viewer_drag: None,
             viewer_info: false,
             full: HashMap::new(),
+            viewer_images: Default::default(),
             revealed: HashSet::new(),
             list_view: saved_ui.list_view,
             albums_open: false,

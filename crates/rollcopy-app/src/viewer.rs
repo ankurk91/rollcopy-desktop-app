@@ -1,12 +1,16 @@
 //! Full-window viewer (PLAN §6: "Double-click opens fullscreen with ← / →").
 //!
 //! Shows the focused item over the whole window. Photos are fetched at full
-//! size by the worker (HEIC converted to JPG); the thumbnail shows while that
-//! loads. Videos show their poster frame with a Play button that hands the
+//! size by the worker (HEIC converted to JPG, at most 3000 px); the thumbnail
+//! shows while that loads. At the fitted size the viewer draws a copy scaled
+//! to the window's exact pixel size ([`ViewerImages`]); the 3000 px copy is
+//! drawn only when zoomed in. Videos show their poster frame with a Play button that hands the
 //! file to the system player. Arrow keys reuse the grid's cursor movement, so
 //! the grid selection follows the viewer.
 
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
@@ -42,6 +46,49 @@ pub(crate) enum Full {
     Pending,
     Ready(PathBuf),
     Failed(String),
+}
+
+/// Most zoomed-in photos kept decoded at once; each is up to ~36 MB.
+const FULL_KEPT: usize = 3;
+
+/// Images the viewer has decoded, released when it closes.
+///
+/// gpui shrinks an image on the GPU with plain bilinear sampling and no
+/// mipmaps, so a 3000 px photo drawn at 1000 px looked soft. Each photo is
+/// therefore drawn from a copy made at the exact screen size with a good
+/// filter (`rollcopy_convert::screen_image`), for the one on screen and its
+/// neighbours. Images loaded by path go into a cache of the viewer's own,
+/// not gpui's app-wide one, which kept every viewed photo until quit.
+#[derive(Default)]
+pub(crate) struct ViewerImages {
+    /// By viewer file (the full-size copy's path).
+    screen: HashMap<PathBuf, Screen>,
+    files: Option<Entity<RetainAllImageCache>>,
+    /// Files drawn from `files`, most recent last.
+    files_shown: Vec<PathBuf>,
+}
+
+#[derive(Default)]
+struct Screen {
+    /// Screen size (device pixels) the last finished copy was made for.
+    done_for: Option<(u32, u32)>,
+    /// That copy; `None` once done means "draw the file" (it already fits,
+    /// or couldn't be scaled).
+    image: Option<Arc<RenderImage>>,
+    task: Option<Task<()>>,
+}
+
+impl ViewerImages {
+    fn drop_all(&mut self, window: &mut Window, cx: &mut App) {
+        for (_, s) in self.screen.drain() {
+            if let Some(img) = s.image {
+                cx.drop_image(img, Some(window));
+            }
+        }
+        // Dropping the cache entity releases what it loaded.
+        self.files = None;
+        self.files_shown.clear();
+    }
 }
 
 impl MainView {
@@ -89,6 +136,78 @@ impl MainView {
         });
     }
 
+    /// Starts making a screen-sized copy of the viewer file at `path`, unless
+    /// one for `want` is done or any is being made (the next frame asks
+    /// again with the size it needs then).
+    fn request_screen(&mut self, path: &Path, want: (u32, u32), cx: &mut Context<Self>) {
+        let s = self
+            .viewer_images
+            .screen
+            .entry(path.to_path_buf())
+            .or_default();
+        if s.task.is_some() || s.done_for == Some(want) {
+            return;
+        }
+        let file = path.to_path_buf();
+        let key = file.clone();
+        let make = cx
+            .background_executor()
+            .spawn(async move { rollcopy_convert::screen_image(&file, want.0, want.1) });
+        s.task = Some(cx.spawn(async move |this, cx| {
+            let made = make.await;
+            let _ = this.update(cx, |view, cx| {
+                let Some(s) = view.viewer_images.screen.get_mut(&key) else {
+                    return;
+                };
+                s.task = None;
+                s.done_for = Some(want);
+                let new = match made {
+                    Ok(Some(m)) => image::RgbaImage::from_raw(m.width, m.height, m.bgra)
+                        .map(|buf| Arc::new(RenderImage::new(vec![image::Frame::new(buf)]))),
+                    // Fits already, or not decodable here: draw the file.
+                    Ok(None) | Err(_) => None,
+                };
+                if let Some(old) = std::mem::replace(&mut s.image, new) {
+                    cx.drop_image(old, None);
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Screen size in device pixels a viewer file is drawn at when fitted.
+    fn screen_size(&mut self, path: &Path, room: (f32, f32), scale: f32) -> Option<(u32, u32)> {
+        let (w, h) = fit(self.dims_of(path)?, room);
+        Some(((w * scale).round() as u32, (h * scale).round() as u32))
+    }
+
+    /// The viewer's own image cache, for files drawn as they are. Keeps the
+    /// last few; older ones are released.
+    fn viewer_file_cache(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<RetainAllImageCache> {
+        let cache = self
+            .viewer_images
+            .files
+            .get_or_insert_with(|| RetainAllImageCache::new(cx))
+            .clone();
+        let shown = &mut self.viewer_images.files_shown;
+        if shown.last().map(PathBuf::as_path) != Some(path) {
+            shown.retain(|p| p != path);
+            shown.push(path.to_path_buf());
+            while shown.len() > FULL_KEPT {
+                let old = shown.remove(0);
+                cache.update(cx, |c, cx| {
+                    c.remove(&Resource::Path(old.into()), window, cx)
+                });
+            }
+        }
+        cache
+    }
+
     /// An image file's pixel size, cached.
     fn dims_of(&mut self, path: &std::path::Path) -> Option<(u32, u32)> {
         *self
@@ -121,6 +240,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if !self.viewer_open {
+            self.viewer_images.drop_all(window, cx);
             return None;
         }
         let idx = self.focused?;
@@ -165,6 +285,39 @@ impl MainView {
             f32::from(viewport.height) - HEADER_H - FOOTER_H - BOTTOM,
         );
         let (fit_w, fit_h) = fit(dims, room);
+
+        // Screen-sized copies for this photo and its neighbours; drop others.
+        let scale = window.scale_factor();
+        let around = [Some(pos), pos.checked_sub(1), Some(pos + 1)];
+        let files: Vec<PathBuf> = around
+            .into_iter()
+            .flatten()
+            .filter_map(|p| self.visible.get(p).copied())
+            .filter_map(|i| self.assets().get(i))
+            .filter(|other| !self.veiled(other))
+            .filter_map(|other| match self.full.get(&other.device_path()) {
+                Some(Full::Ready(p)) => Some(p.clone()),
+                _ => None,
+            })
+            .collect();
+        for p in &files {
+            if let Some(want) = self.screen_size(p, room, scale) {
+                self.request_screen(p, want, cx);
+            }
+        }
+        let keep = files;
+        let stale: Vec<PathBuf> = self
+            .viewer_images
+            .screen
+            .keys()
+            .filter(|k| !keep.contains(k))
+            .cloned()
+            .collect();
+        for k in stale {
+            if let Some(img) = self.viewer_images.screen.remove(&k).and_then(|s| s.image) {
+                cx.drop_image(img, Some(window));
+            }
+        }
         // Zoom works on the full photo only (not a thumbnail or a video).
         let zoomable = full_path.is_some() && !veiled;
         self.viewer_max_zoom = if zoomable {
@@ -201,6 +354,9 @@ impl MainView {
         };
 
         let reveal_key = key.clone();
+        // What's still on its way, shown under the photo while the
+        // thumbnail stands in for it.
+        let mut loading: Option<&'static str> = None;
         let (image, overlay): (AnyElement, Option<AnyElement>) = match a.kind {
             _ if veiled => (
                 thumb
@@ -219,7 +375,56 @@ impl MainView {
                 ),
             ),
             MediaKind::Photo => match self.full.get(&key) {
-                Some(Full::Ready(p)) => (contained(p.clone()), None),
+                Some(Full::Ready(p)) => {
+                    let p = p.clone();
+                    let screen = self.viewer_images.screen.get(&p);
+                    let made = screen.and_then(|s| s.image.clone());
+                    let done = screen.is_some_and(|s| s.done_for.is_some());
+                    match made {
+                        // Fitted: the copy made for this screen size.
+                        Some(m) if zoom <= 1. => (
+                            img(m)
+                                .w(px(w))
+                                .h(px(h))
+                                .object_fit(ObjectFit::Contain)
+                                .into_any_element(),
+                            None,
+                        ),
+                        // Zoomed in, or the file fits as it is.
+                        _ if zoom > 1. || done => {
+                            let cache = self.viewer_file_cache(&p, window, cx);
+                            let loading = made.clone();
+                            (
+                                img(p)
+                                    .image_cache(&cache)
+                                    .w(px(w))
+                                    .h(px(h))
+                                    .object_fit(ObjectFit::Contain)
+                                    .with_loading(move || match &loading {
+                                        Some(m) => img(m.clone())
+                                            .w(px(w))
+                                            .h(px(h))
+                                            .object_fit(ObjectFit::Contain)
+                                            .into_any_element(),
+                                        None => div().into_any_element(),
+                                    })
+                                    .into_any_element(),
+                                None,
+                            )
+                        }
+                        // The screen copy is being made (a moment).
+                        _ => {
+                            loading = Some("Sharpening…");
+                            (
+                                thumb
+                                    .clone()
+                                    .map(contained)
+                                    .unwrap_or_else(|| div().into_any_element()),
+                                None,
+                            )
+                        }
+                    }
+                }
                 Some(Full::Failed(e)) => (
                     thumb
                         .map(contained)
@@ -235,12 +440,15 @@ impl MainView {
                             .into_any_element(),
                     ),
                 ),
-                _ => (
-                    thumb
-                        .map(contained)
-                        .unwrap_or_else(|| div().into_any_element()),
-                    Some(Spinner::new().large().into_any_element()),
-                ),
+                _ => {
+                    loading = Some("Loading from iPhone…");
+                    (
+                        thumb
+                            .map(contained)
+                            .unwrap_or_else(|| div().into_any_element()),
+                        None,
+                    )
+                }
             },
             MediaKind::Video => (
                 thumb
@@ -447,6 +655,27 @@ impl MainView {
                                     .items_center()
                                     .justify_center()
                                     .child(o),
+                            )
+                        })
+                        .when_some(loading, |d, text| {
+                            d.child(
+                                h_flex()
+                                    .absolute()
+                                    .bottom(px(16.))
+                                    .left_0()
+                                    .right_0()
+                                    .justify_center()
+                                    .child(
+                                        h_flex()
+                                            .gap_2()
+                                            .px_3()
+                                            .py_1()
+                                            .rounded_full()
+                                            .bg(hsla(0., 0., 0., 0.7))
+                                            .text_sm()
+                                            .child(Spinner::new().small())
+                                            .child(text),
+                                    ),
                             )
                         })
                         .child(left)

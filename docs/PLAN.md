@@ -451,6 +451,16 @@ The device, library, convert and queue crates have no UI dependency, so they can
 - Icon filter chips: Favourites, Live Photos, Screenshots (`ZKINDSUBTYPE` 10/102 or "Screenshots"
   as saving app), Selfies (lens name contains "front").
 - Viewer: zoom/pan, details panel (I), Show in folder. Open shows HEIC as JPG.
+- (2026-12-06) Viewer photos are drawn from a copy made at the window's exact pixel size with a
+  Lanczos filter, for the photo and its neighbours; the 3000 px copy only when zoomed. gpui's own
+  scaling made fitted photos look soft. Decoded viewer images are released when the viewer closes
+  (before, every viewed photo stayed in memory until quit).
+- (2026-12-06) Viewer speed: a HEIC took ~2.3 s to show, mostly the Triangle resize to 3000 px
+  (now area averaging, ~6× faster). Files are copied from the phone one at a time, but the photo on
+  screen and its two neighbours decode in parallel, so ← → finds them ready. A label under the photo
+  says what's still coming ("Loading from iPhone…", "Sharpening…") in place of a large spinner.
+  `rollcopy-convert` is optimised in dev builds: generic image code compiles into it, and unoptimised
+  the screen copy took ~4 s.
 - Clickable notifications ("Transfers finished" opens the folder); first-run guide.
 - Live Photos' motion as a video, behind a preference (off).
 - Checked and turned down: auto-copy on connect, music, importing into the phone, an in-app map

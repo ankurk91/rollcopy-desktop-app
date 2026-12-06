@@ -33,6 +33,11 @@ debug = false
 # a single frame" from the settings number input) that only warn in release.
 debug-assertions = false
 
+# Image code (resize, colour conversion) is generic, so it's compiled into
+# this crate: unoptimised, the viewer's screen-sized copy took ~4 s, not 0.1 s.
+[profile.dev.package.rollcopy-convert]
+opt-level = 2
+
 [profile.release]
 # Smaller installed binary (debug symbols are not shipped).
 strip = true

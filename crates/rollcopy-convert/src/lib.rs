@@ -6,7 +6,7 @@ pub mod exif;
 mod heic;
 mod video;
 
-pub use display::{display_jpeg, image_size, veil_jpeg};
+pub use display::{ScreenImage, display_jpeg, image_size, screen_image, veil_jpeg};
 pub use heic::{DEFAULT_JPEG_QUALITY, JpegInfo, heic_to_jpeg, heic_to_jpeg_with, verify_jpeg};
 pub use video::{
     VideoInfo, VideoMode, ffmpeg_available, probe, to_mp4, to_mp4_with, to_mp4_with_info,

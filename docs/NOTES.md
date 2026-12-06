@@ -155,6 +155,13 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   `Rollcopy && !Input`.
 - `img()` sizes itself from the image's aspect ratio and grew past its box: the viewer computes the
   image box itself. gpui also ignores EXIF orientation: viewer images are made upright first.
+- gpui draws images with bilinear sampling and no mipmaps (`wgpu_renderer.rs`, `mip_level_count: 1`):
+  a 3000 px photo shown at 1000 px looks soft and grainy. The viewer draws a copy scaled to the exact
+  screen size with Lanczos (`rollcopy_convert::screen_image`, BGRA for `RenderImage`); gpui snaps
+  image bounds to device pixels, so that lands 1:1.
+- `img(path)` loads into gpui's app-wide asset cache and is never released. Use a
+  `RetainAllImageCache` (`.image_cache(&entity)`) for large images and drop it when done;
+  `RenderImage`s you made need `cx.drop_image`.
 - `cargo fmt` reflows code; scripted edits must match the formatted text.
 - The settings component sizes dropdown buttons by their label; long labels run off the window.
 - gpui can't hide a window on Linux; "close to tray" minimises it.
