@@ -47,7 +47,7 @@
   <screenshots>
     <screenshot type="default">
       <caption>The library by year and month, with filters and the info pane</caption>
-      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.9.0/.github/screenshot.jpg</image>
+      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.10.0/.github/screenshot.jpg</image>
     </screenshot>
   </screenshots>
   <categories>
@@ -77,6 +77,17 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.10.0" date="2026-12-06">
+      <description>
+        <ul>
+          <li>Search by what's in a photo ("dog", "beach", text in it), using the labels the iPhone itself gave it</li>
+          <li>Captions added on the phone and keywords show in the info pane and can be searched</li>
+          <li>Sharper photos in the built-in viewer, which loads faster and has the next and previous photo ready</li>
+          <li>Flatpak: the connection helpers only run while an Apple device is plugged in</li>
+          <li>Quitting during a copy stops cleanly, without leaving partial files or failed entries</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-03">
       <description>
         <ul>

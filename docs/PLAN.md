@@ -2,7 +2,7 @@
 
 > Plug in your iPhone, pick photos and videos, and get Android/PC-friendly files on your laptop.
 
-Status: **v0.9.0 (2026-12-03). M0–M7 done**: Check for updates finds the release. Backlog for 0.1.x in §15.
+Status: **v0.10.0 (2026-12-06). M0–M7 done**: Check for updates finds the release. Backlog for 0.1.x in §15.
 
 ---
 
