@@ -237,7 +237,7 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(
                 restored_bounds(cx)
-                    .unwrap_or_else(|| WindowBounds::centered(size(px(1100.), px(720.)), cx)),
+                    .unwrap_or_else(|| WindowBounds::centered(None, size(px(1100.), px(720.)), cx)),
             ),
             app_id: Some(APP_ID.into()),
             window_decorations: widgets::requested_decorations(),

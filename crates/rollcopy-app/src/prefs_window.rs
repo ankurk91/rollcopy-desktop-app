@@ -32,7 +32,7 @@ pub fn open(cx: &mut App) {
         return;
     }
     let options = WindowOptions {
-        window_bounds: Some(WindowBounds::centered(size(px(760.), px(580.)), cx)),
+        window_bounds: Some(WindowBounds::centered(None, size(px(760.), px(580.)), cx)),
         app_id: Some(APP_ID.into()),
         window_decorations: crate::widgets::requested_decorations(),
         window_background: WindowBackgroundAppearance::Transparent,
