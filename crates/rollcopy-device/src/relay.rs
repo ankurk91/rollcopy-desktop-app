@@ -1,4 +1,4 @@
-//! The usbmuxd relay used inside Flatpak (PLAN §15, Flatpak).
+//! The usbmuxd relay used inside Flatpak (PLAN §10, docs/FLATPAK.md).
 //!
 //! A Flatpak sandbox only sees the usbmuxd socket that existed when it
 //! started, and usbmuxd makes a new one each time a phone is plugged in. So

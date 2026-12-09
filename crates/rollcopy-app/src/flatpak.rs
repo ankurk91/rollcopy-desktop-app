@@ -1,4 +1,4 @@
-//! Running as a Flatpak (PLAN §15, Flatpak).
+//! Running as a Flatpak (PLAN §10, docs/FLATPAK.md).
 //!
 //! The sandbox can't keep a working view of the host's usbmuxd socket, so
 //! Rollcopy talks to the phone through a relay ([`rollcopy_device::relay`])
