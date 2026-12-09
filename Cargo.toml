@@ -16,8 +16,8 @@ rollcopy-library = { path = "crates/rollcopy-library" }
 rollcopy-convert = { path = "crates/rollcopy-convert" }
 rollcopy-queue = { path = "crates/rollcopy-queue" }
 
-# UI: gpui-kit bundles gpui-component 0.9.x with `gpui-pre` (a crates.io snapshot
-# of Zed's gpui, pinned =0.3.12 by gpui-kit) and the Linux X11/Wayland platform.
+# UI: gpui-kit bundles gpui-component 0.13.x with `gpui-pre` (a crates.io snapshot
+# of Zed's gpui, pinned =0.3.16 by gpui-kit) and the Linux X11/Wayland platform.
 # It is not built on `gpui` 0.2.x. Pinned exactly: pre-1.0, APIs move.
 gpui-kit = "=0.13.0"
 

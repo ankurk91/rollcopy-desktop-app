@@ -139,8 +139,11 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 ## gpui / gpui-kit quirks
 
-- Pin `gpui-kit` exactly (`=0.9.1`, which pins `gpui-pre =0.3.12`); gpui-component needs it, not the
+- Pin `gpui-kit` exactly (`=0.13.0`, which pins `gpui-pre =0.3.16`); gpui-component needs it, not the
   crates.io `gpui`.
+- Since gpui-kit 0.13 `open_window` returns a `Task`: the window exists only once it finishes, so
+  anything that needs the window (its id, a handle in a global) goes in a spawned task after `.await`.
+  Since 0.11 `WindowBounds::centered` takes `Option<DisplayId>` first (`None` = the default display).
 - Reading an entity while it's being updated panics ("already being updated"): pass state in instead
   of reading the view inside its own render/listener.
 - The NumberInput triggered an a11y `set_focus called more than once` panic in debug; dependencies are
@@ -154,7 +157,8 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - Window-wide key bindings fire while typing in a text box unless scoped: grid keys use the context
   `Rollcopy && !Input`.
 - `img()` sizes itself from the image's aspect ratio and grew past its box: the viewer computes the
-  image box itself. gpui also ignores EXIF orientation: viewer images are made upright first.
+  image box itself. gpui applies EXIF orientation when it decodes a file, but viewer copies are made
+  upright anyway (and a `RenderImage` built from pixels has none).
 - gpui draws images with bilinear sampling and no mipmaps (`wgpu_renderer.rs`, `mip_level_count: 1`):
   a 3000 px photo shown at 1000 px looks soft and grainy. The viewer draws a copy scaled to the exact
   screen size with Lanczos (`rollcopy_convert::screen_image`, BGRA for `RenderImage`); gpui snaps
@@ -171,6 +175,9 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - System packages: see README (Building from source) and `packaging/ci-deps.sh`; CI also installs
   ffmpeg so the video tests run.
 - `rust-version` is 1.92 (the `oo7` dependency needs it). Builds use current stable.
+- The bundled libheif's cmake build uses every codec it finds: CI installs only `libde265-dev`, but a
+  machine with `libaom-dev`, `libdav1d-dev`, `libx265-dev`, … links those too. Release binaries built
+  locally then need extra libraries the published ones don't; build packages in CI.
 - Actions use major-version tags; Dependabot runs on the 15th monthly with a 14-day cooldown and skips
   gpui-kit, idevice and libheif-rs.
 - Release: push a `vX.Y.Z` tag matching Cargo.toml → build job (read-only token) → publish job (attests
