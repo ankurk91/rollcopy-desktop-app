@@ -251,18 +251,30 @@ fn main() {
             }),
             ..Default::default()
         };
-        #[expect(clippy::expect_used, reason = "nothing to run without a window")]
-        let (main_window, _) = gpui_kit::open_window(options, cx, move |window, cx| {
+        // Opening a window is asynchronous (gpui-kit 0.13): the window and
+        // its view exist once this task finishes.
+        let opening = gpui_kit::open_window(options, cx, move |window, cx| {
             let choice = prefs::Prefs::get(cx).config.app.theme.into();
             theme::apply(choice, window, cx);
             cx.new(|cx| view::MainView::new(worker, paths, window, cx))
-        })
-        .expect("failed to open window");
-        // Closing the main window quits; closing Preferences doesn't.
-        let main_id = main_window.window_id();
-        cx.on_window_closed(move |cx, id| {
-            if id == main_id {
-                cx.quit();
+        });
+        cx.spawn(async move |cx| match opening.await {
+            Ok((main_window, _)) => {
+                // Closing the main window quits; closing Preferences doesn't.
+                let main_id = main_window.window_id();
+                cx.update(|cx| {
+                    cx.on_window_closed(move |cx, id| {
+                        if id == main_id {
+                            cx.quit();
+                        }
+                    })
+                    .detach();
+                });
+            }
+            // Nothing to run without a window.
+            Err(e) => {
+                applog!("couldn't open the main window: {e}");
+                cx.update(|cx| cx.quit());
             }
         })
         .detach();

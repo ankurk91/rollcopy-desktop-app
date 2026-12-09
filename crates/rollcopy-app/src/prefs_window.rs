@@ -16,15 +16,26 @@ use crate::view::btn;
 
 use crate::APP_ID;
 
-/// The open Preferences window, so a second request focuses it instead.
+/// The Preferences window, so a second request focuses it instead. Opening
+/// is asynchronous (gpui-kit 0.13), so a request while it opens is ignored.
 #[derive(Default)]
-struct PrefsWindowHandle(Option<WindowHandle<gpui_kit::base::Root>>);
+struct PrefsWindow {
+    handle: Option<WindowHandle<gpui_kit::base::Root>>,
+    opening: bool,
+}
 
-impl Global for PrefsWindowHandle {}
+impl Global for PrefsWindow {}
 
 /// Opens the Preferences window, or brings the open one to the front.
 pub fn open(cx: &mut App) {
-    if let Some(handle) = cx.try_global::<PrefsWindowHandle>().and_then(|h| h.0)
+    let (opening, handle) = {
+        let state = cx.default_global::<PrefsWindow>();
+        (state.opening, state.handle)
+    };
+    if opening {
+        return;
+    }
+    if let Some(handle) = handle
         && handle
             .update(cx, |_, window, _| window.activate_window())
             .is_ok()
@@ -43,10 +54,20 @@ pub fn open(cx: &mut App) {
         }),
         ..Default::default()
     };
-    if let Ok((handle, _)) = gpui_kit::open_window(options, cx, |_, cx| cx.new(PrefsView::new)) {
-        let handle = handle.downcast::<gpui_kit::base::Root>();
-        cx.set_global(PrefsWindowHandle(handle));
-    }
+    cx.default_global::<PrefsWindow>().opening = true;
+    let window = gpui_kit::open_window(options, cx, |_, cx| cx.new(PrefsView::new));
+    cx.spawn(async move |cx| {
+        let opened = window.await;
+        cx.update(|cx| {
+            let state = cx.default_global::<PrefsWindow>();
+            state.opening = false;
+            match opened {
+                Ok((handle, _)) => state.handle = handle.downcast::<gpui_kit::base::Root>(),
+                Err(e) => crate::applog!("couldn't open Preferences: {e}"),
+            }
+        });
+    })
+    .detach();
 }
 
 pub struct PrefsView {
