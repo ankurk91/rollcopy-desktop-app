@@ -46,7 +46,18 @@ pub fn check() -> UpdateCheck {
 }
 
 pub fn check_url(url: &str, current: &str) -> UpdateCheck {
+    // ring, not ureq's default aws-lc-rs: one crypto library in the app.
+    #[expect(
+        deprecated,
+        reason = "ring has no post-quantum key exchange, which a public release check doesn't need; \
+                  idevice uses ring too (NOTES: build)"
+    )]
+    let provider = rustls::crypto::ring::default_provider();
+    let tls = ureq::tls::TlsConfig::builder()
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(provider))
+        .build();
     let agent: ureq::Agent = ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_global(Some(TIMEOUT))
         .http_status_as_error(false)
         .build()

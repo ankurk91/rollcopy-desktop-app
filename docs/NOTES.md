@@ -178,6 +178,12 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - The bundled libheif's cmake build uses every codec it finds: CI installs only `libde265-dev`, but a
   machine with `libaom-dev`, `libdav1d-dev`, `libx265-dev`, … links those too. Release binaries built
   locally then need extra libraries the published ones don't; build packages in CI.
+- One crypto library: `ring`. idevice uses it for pairing TLS, and ureq (update check) gets ring's
+  provider in `update.rs`, since ureq 3.6 defaults to aws-lc-rs (C, cmake). rustls 0.23.48 deprecated
+  ring's provider (no post-quantum key exchange); if a later rustls drops it, idevice and ureq move
+  to aws-lc-rs together. Check `cargo tree -i aws-lc-rs` is empty after updates.
+- Before each release, `cargo update` (or at least `-p libheif-sys`): 0.10.0 shipped libheif 1.23.1
+  while 1.23.2–1.23.7 had fixed critical heap overflows.
 - Actions use major-version tags; Dependabot runs on the 15th monthly with a 14-day cooldown and skips
   gpui-kit, idevice and libheif-rs.
 - Release: push a `vX.Y.Z` tag matching Cargo.toml → build job (read-only token) → publish job (attests
