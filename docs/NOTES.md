@@ -221,3 +221,26 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   127.0.0.1:27015; libheif comes from vcpkg 1.23.x on MSVC) but shelved. Needed: platform module for the
   service check, tray-icon + toast notifications, single-instance over localhost, `CREATE_NO_WINDOW` for
   ffmpeg, Windows-safe folder names, MSI via cargo-wix with an AppUserModelID shortcut.
+- **Wi-Fi (built and dropped, 2026-12-11):** a working version (iOS 27.2.1) was tested on the phone and
+  removed, because the connection only lasts while the screen is on. What it took:
+  - Allow it once by cable: set `EnableWifiConnections` (domain `com.apple.mobile.wireless_lockdown`, what
+    Finder's "Show this iPhone when on Wi-Fi" sets; iOS has no switch for it). Without it, port 62078 is
+    open but every request is dropped. This would have been the one write to the phone.
+  - Keep a copy of the pairing (`0600`): usbmuxd 1.1.1 doesn't list network devices, its socket is gone
+    once the phone is unplugged, and `/var/lib/lockdown/*.plist` is `0644` (readable by any local user).
+    Connect with idevice's `TcpProvider` (features `tcp`, `heartbeat`, `mdns`).
+  - Answer the heartbeat (`com.apple.mobile.heartbeat`, Marco → Polo); without it AFC closes on the
+    first request.
+  - Find the phone: Bonjour `_apple-mobdev2._tcp` with `mdns-sd`, matched by the `authTag` TXT values
+    (one per trusted computer; mdns-sd renames repeats `authTag#1`, `authTag#2`), or the last address.
+    Unplugged, the phone was often silent on Bonjour; "Private Wi-Fi Address" rules out MAC lookups.
+  - Speed: cable 38.8 MB/s; Wi-Fi 0.7 MB/s on weak 2.4 GHz, 7.7–22 MB/s on 5 GHz; about 5 ms per request
+    against 0.4 ms by cable.
+  - **Why it was dropped:** when the screen turns off on battery, iOS sends "SleepyTime" on the heartbeat
+    and closes every connection within a second; a phone with its screen off doesn't answer TCP at all.
+    Waking the screen (no unlock needed) brings it back, so copies kept stopping and starting. Not
+    tried: whether it stays up on a charger (Apple's Wi-Fi sync is meant for a phone on power), keeping
+    the screen awake, or resuming files mid-way.
+  - Also learned: connecting only after a click (never on startup) was needed so that opening the app
+    can't quietly read a phone unlocked nearby; and the prototype panicked once on the switch from Wi-Fi
+    back to the cable (not investigated).
