@@ -314,8 +314,8 @@ packaging/                .desktop, metainfo, icons, install-local.sh, AppImage/
   usbmuxd and ffmpeg; the AppImage and tarball need them on the host.
 - **Flatpak:** runs sandboxed with a usbmuxd relay (FLATPAK.md). Flathub declined it (needs host usbmuxd);
   FlatPark builds it from each published release's tarball.
-- **Dependencies:** Actions on major-version tags; Dependabot monthly (15th, 14-day cooldown), skipping the
-  pinned gpui-kit, idevice and libheif-rs. `rust-version` 1.92 (minimum, for `oo7`); builds use current stable.
+- **Dependencies:** Actions on major-version tags; updated by hand and tested locally before releases.
+  Dependabot opens security fixes only (no version updates). `rust-version` 1.92 (minimum, for `oo7`); builds use current stable.
 - **Listings:** FlatPark, AlternativeTo.
 
 ## 11. Risks and open questions
@@ -325,7 +325,7 @@ Each risk has what already protects against it and the next concrete step.
 **1. gpui is pre-1.0 and moves fast.** gpui-kit reached 1.0 (2026-12-14) and moved from the `gpui-pre`
 snapshot to Zed's official `gpui` 0.3.0, which is still 0.x. We pin gpui-kit =1.0.0 (2026-12-16: 0.13.0 →
 1.0.0 needed no code changes; binary −4.0 MB, no new system libraries; before that, 0.9.1 → 0.13.0 needed
-async `open_window` and `WindowBounds::centered` with a display). Dependabot skips it on purpose.
+async `open_window` and `WindowBounds::centered` with a display). Dependabot doesn't propose updates.
 *Protection:* exact pin, UI kept thin, logic in headless crates with tests, gpui quirks listed in NOTES.md.
 *Next:* stay close: before each release, check gpui-kit's release notes and upgrade one or two minor
 versions (a branch with one commit per version). For each: fix the build, re-check every quirk in

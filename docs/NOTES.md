@@ -185,15 +185,17 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   to aws-lc-rs together. Check `cargo tree -i aws-lc-rs` is empty after updates.
 - Before each release, `cargo update` (or at least `-p libheif-sys`): 0.10.0 shipped libheif 1.23.1
   while 1.23.2–1.23.7 had fixed critical heap overflows.
-- Actions use major-version tags; Dependabot runs on the 15th monthly with a 14-day cooldown and skips
-  gpui-kit, idevice and libheif-rs.
+- Actions use major-version tags. Dependabot opens security fixes only (2026-12-16): version updates
+  are off, because updates are tested locally (zbus 6 came as a grouped PR that didn't build and would
+  have broken the Flatpak on hosts with `xdg-dbus-proxy` < 0.1.6). Security updates are a repository
+  setting; "critical only" is a Dependabot rule in the repository settings, not in `dependabot.yml`.
 - Release: push a `vX.Y.Z` tag matching Cargo.toml → build job (read-only token) → publish job (attests
   provenance, creates a **draft**). The draft is published by hand; "Check for updates" only sees
   published releases. Bump the version in Cargo.toml, README install commands and the AppStream
   metainfo `<releases>`.
 - Before each release, check for libheif security fixes (github.com/strukturag/libheif releases and
-  CVEs). It is bundled (`embedded-libheif`, statically linked), so Ubuntu's security updates don't reach
-  it, and Dependabot skips libheif-rs on purpose. It decodes HEICs other people sent (WhatsApp,
+  CVEs). It is bundled (`embedded-libheif`, statically linked), so neither Ubuntu's security updates nor
+  Dependabot's advisories (which cover crates, not libheif's C code) reach it. It decodes HEICs other people sent (WhatsApp,
   AirDrop). If there's a fix, bump libheif-rs and its `v1_xx` feature (review S1). ffmpeg and libde265
   come from the system and get distro updates.
 - FlatPark picks up each published release by itself (it needs `rollcopy-<version>-x86_64.tar.gz` in the release);

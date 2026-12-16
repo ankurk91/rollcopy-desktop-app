@@ -1,31 +1,19 @@
-# One grouped pull request per ecosystem, once a month on the 15th. The
-# cooldown skips releases younger than two weeks.
+# Security fixes only. Version updates are off (open-pull-requests-limit: 0):
+# dependencies are updated by hand and tested locally before a release
+# (NOTES.md, "Build, CI and release"). Dependabot security updates, a repository
+# setting, still open a pull request when an advisory affects a dependency;
+# they don't use this limit. libheif's own advisories aren't covered (it's
+# bundled C code): check its releases before each release.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: cron
-      cronjob: "0 6 15 * *"
-    cooldown:
-      default-days: 14
-    groups:
-      actions:
-        patterns: ["*"]
+      interval: monthly
+    open-pull-requests-limit: 0
 
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: cron
-      cronjob: "0 6 15 * *"
-    cooldown:
-      default-days: 14
-    groups:
-      cargo:
-        patterns: ["*"]
-    ignore:
-      # Pinned on purpose (pre-1.0, APIs move); updated by hand with testing.
-      - dependency-name: gpui-kit
-      - dependency-name: gpui-kit-assets
-      - dependency-name: idevice
-      - dependency-name: libheif-rs
+      interval: monthly
+    open-pull-requests-limit: 0
