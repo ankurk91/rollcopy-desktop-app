@@ -139,8 +139,9 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 ## gpui / gpui-kit quirks
 
-- Pin `gpui-kit` exactly (`=0.13.0`, which pins `gpui-pre =0.3.16`); gpui-component needs it, not the
-  crates.io `gpui`.
+- Pin `gpui-kit` exactly (`=1.0.0`, which pins Zed's crates.io `gpui =0.3.0`; up to 0.13 it used the
+  `gpui-pre` snapshot). 0.13 → 1.0 needed no code changes; the quirks below were re-checked on 1.0
+  (2026-12-16).
 - Since gpui-kit 0.13 `open_window` returns a `Task`: the window exists only once it finishes, so
   anything that needs the window (its id, a handle in a global) goes in a spawned task after `.await`.
   Since 0.11 `WindowBounds::centered` takes `Option<DisplayId>` first (`None` = the default display).

@@ -85,7 +85,7 @@ same items and Live Photos but can't tell Recently Deleted or Hidden; the status
 
 | Need | Choice |
 |---|---|
-| UI | **gpui-kit =0.13.0** (gpui-component 0.13.0 + `gpui-pre` =0.3.16 + Linux platform), pinned exactly |
+| UI | **gpui-kit =1.0.0** (gpui-component 1.0.0 + Zed's `gpui` =0.3.0 + Linux platform), pinned exactly |
 | iPhone access | **idevice =0.1.68** (pure Rust): no default features; `ring`, `usbmuxd`, `pair`, `afc`, `device_info`, `diagnostics_relay`. Needs the system `usbmuxd`. |
 | Async | tokio on background threads; results reach the UI over channels |
 | Photos DB, history | `rusqlite` (bundled SQLite) |
@@ -322,10 +322,10 @@ packaging/                .desktop, metainfo, icons, install-local.sh, AppImage/
 
 Each risk has what already protects against it and the next concrete step.
 
-**1. gpui is pre-1.0 and moves fast.** gpui-kit ships a minor release about every week, each with some
-breaking changes. We pin gpui-kit =0.13.0, the latest (2026-12-09: 0.9.1 → 0.13.0 in one branch, one
-commit per minor version; only `open_window` going async and `WindowBounds::centered` taking a display
-needed code changes; +2.7 MB binary, no new system libraries). Dependabot skips it on purpose.
+**1. gpui is pre-1.0 and moves fast.** gpui-kit reached 1.0 (2026-12-14) and moved from the `gpui-pre`
+snapshot to Zed's official `gpui` 0.3.0, which is still 0.x. We pin gpui-kit =1.0.0 (2026-12-16: 0.13.0 →
+1.0.0 needed no code changes; binary −4.0 MB, no new system libraries; before that, 0.9.1 → 0.13.0 needed
+async `open_window` and `WindowBounds::centered` with a display). Dependabot skips it on purpose.
 *Protection:* exact pin, UI kept thin, logic in headless crates with tests, gpui quirks listed in NOTES.md.
 *Next:* stay close: before each release, check gpui-kit's release notes and upgrade one or two minor
 versions (a branch with one commit per version). For each: fix the build, re-check every quirk in
