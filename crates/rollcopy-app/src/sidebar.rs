@@ -5,6 +5,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::spinner::Spinner;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, Theme};
@@ -468,5 +469,9 @@ impl MainView {
                 this.select(sel);
                 cx.notify();
             }))
+            .context_menu({
+                let view = cx.entity().downgrade();
+                move |menu, _, cx| Self::node_menu(&view, sel, count, menu, cx)
+            })
     }
 }

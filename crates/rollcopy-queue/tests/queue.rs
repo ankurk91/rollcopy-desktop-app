@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -31,6 +31,9 @@ struct FakePhone {
     hang_open: Arc<AtomicBool>,
     /// Stat hangs.
     hang_stat: Arc<AtomicBool>,
+    /// Reads in progress now, and the most seen at once.
+    reading: Arc<AtomicUsize>,
+    most_reading: Arc<AtomicUsize>,
 }
 
 impl FakePhone {
@@ -90,8 +93,11 @@ impl MediaRead for FakeMedia {
             tokio::fs::write(dest, b"half").await?;
             std::future::pending::<()>().await;
         }
-        // Slow enough that two jobs overlap.
+        // Slow enough that jobs overlap.
+        let now = self.0.reading.fetch_add(1, Ordering::SeqCst) + 1;
+        self.0.most_reading.fetch_max(now, Ordering::SeqCst);
         tokio::time::sleep(Duration::from_millis(20)).await;
+        self.0.reading.fetch_sub(1, Ordering::SeqCst);
         tokio::fs::write(dest, &data).await?;
         progress(data.len() as u64);
         Ok(data.len() as u64)
@@ -167,6 +173,37 @@ impl Harness {
         .await
         .expect("jobs didn't finish");
         done
+    }
+}
+
+/// "Copy at once": no more files are read at the same time than asked for,
+/// and the limit is reached with enough work queued.
+#[tokio::test]
+async fn copies_as_many_files_at_once_as_set() {
+    for workers in [1, 3, 4] {
+        let dest = tempfile::tempdir().unwrap();
+        let mut s = Settings::new(dest.path().to_path_buf());
+        s.layout = Layout::Flat;
+        s.workers = workers;
+        let names: Vec<String> = (1..=8).map(|i| format!("IMG_000{i}.JPG")).collect();
+        let paths: Vec<String> = names
+            .iter()
+            .map(|n| format!("/DCIM/100APPLE/{n}"))
+            .collect();
+        let files: Vec<(&str, &[u8])> = paths.iter().map(|p| (p.as_str(), &b"x"[..])).collect();
+        let phone = FakePhone::with(&files);
+        let most = phone.most_reading.clone();
+        let mut h = Harness::start(phone, s);
+        h.add(
+            names
+                .iter()
+                .zip(0..)
+                .map(|(n, i)| photo("DCIM/100APPLE", n, 1_700_000_000 + i * 100))
+                .collect(),
+        );
+        let done = h.finish(8).await;
+        assert!(done.values().all(|(s, _)| *s == JobState::Done), "{done:?}");
+        assert_eq!(most.load(Ordering::SeqCst), workers);
     }
 }
 

@@ -32,7 +32,15 @@ pub struct Settings {
     pub on_conflict: ConflictPolicy,
     pub jpeg_quality: u8,
     pub video_mode: VideoMode,
+    /// Files copied at once, each with its own phone connection and
+    /// conversion; clamped to 1..=[`MAX_WORKERS`].
+    pub workers: usize,
 }
+
+/// Default [`Settings::workers`].
+pub const DEFAULT_WORKERS: usize = 2;
+/// Most files copied at once.
+pub const MAX_WORKERS: usize = 4;
 
 impl Settings {
     pub fn new(dest: PathBuf) -> Self {
@@ -42,6 +50,7 @@ impl Settings {
             on_conflict: ConflictPolicy::Ask,
             jpeg_quality: rollcopy_convert::DEFAULT_JPEG_QUALITY,
             video_mode: VideoMode::Remux,
+            workers: DEFAULT_WORKERS,
         }
     }
 }

@@ -80,6 +80,8 @@ pub struct Conversion {
     pub video: VideoPref,
     /// Also copy each Live Photo's motion part as a video.
     pub live_motion: bool,
+    /// Files copied at once; 0 = automatic (see [`workers_for`]).
+    pub copy_at_once: u8,
 }
 
 impl Default for Conversion {
@@ -88,6 +90,7 @@ impl Default for Conversion {
             jpeg_quality: 92,
             video: VideoPref::Lossless,
             live_motion: false,
+            copy_at_once: 0,
         }
     }
 }
@@ -165,7 +168,21 @@ impl Config {
             VideoPref::Lossless => rollcopy_convert::VideoMode::Remux,
             VideoPref::H264 => rollcopy_convert::VideoMode::H264,
         };
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+        s.workers = workers_for(self.conversion.copy_at_once, threads);
         s
+    }
+}
+
+/// Files copied at once for the "Copy at once" preference. Automatic (0)
+/// picks the most on a machine with 8+ CPU threads, where HEIC conversion
+/// is no longer the bottleneck and 4 fill a USB 2 cable (NOTES), else the
+/// queue's default.
+fn workers_for(pref: u8, cpu_threads: usize) -> usize {
+    match usize::from(pref) {
+        0 if cpu_threads >= 8 => rollcopy_queue::MAX_WORKERS,
+        0 => rollcopy_queue::DEFAULT_WORKERS,
+        n => n.min(rollcopy_queue::MAX_WORKERS),
     }
 }
 
@@ -360,6 +377,16 @@ mod tests {
         assert_eq!(c.conversion.jpeg_quality, 80);
         assert_eq!(c.conversion.video, VideoPref::Lossless);
         assert!(c.destination.subfolder_per_device);
+        assert_eq!(c.conversion.copy_at_once, 0);
+    }
+
+    #[test]
+    fn copy_at_once() {
+        assert_eq!(workers_for(0, 14), 4);
+        assert_eq!(workers_for(0, 4), 2);
+        assert_eq!(workers_for(1, 14), 1);
+        assert_eq!(workers_for(3, 2), 3);
+        assert_eq!(workers_for(9, 14), 4);
     }
 
     #[test]

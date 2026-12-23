@@ -156,6 +156,14 @@ impl MainView {
                 window.focus(&this.focus, cx);
                 cx.notify();
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, window, cx| {
+                    this.right_press_item(pos);
+                    window.focus(&this.focus, cx);
+                    cx.notify();
+                }),
+            )
             .into_any_element()
     }
 }

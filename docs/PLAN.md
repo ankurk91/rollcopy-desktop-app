@@ -236,7 +236,9 @@ Overwritten) with finish time; failed rows show the reason and Retry / Retry all
    disk is full". Items can be cancelled singly or all at once; cancelled is never a failure.
 8. **Quitting:** stop the queue (running items end as Cancelled), kill conversions (wait ≤ 0.5 s), then delete
    this session's `.part` files. Leftovers from a crash are swept the next time that folder is written.
-9. **Concurrency:** 2 workers.
+9. **Concurrency:** Preferences → Conversion → *Copy at once*: Automatic (4 with 8+ CPU threads, else 2) or
+   1–4. Measured 2026-12-23 on a 14-thread laptop, 480 MB of default conversions: 2 workers 18–19 s, 3 workers
+   14.7 s, 4 workers 13.0 s (~37 MB/s, near the cable's ~39 MB/s). HEIC conversion is the bottleneck at 2.
 
 ## 8. Errors and history
 
@@ -373,12 +375,10 @@ No open questions for the user right now.
 
 ## 12. Backlog
 
-- An "On-phone folders" view (`100APPLE`, …) as an alternative to years and months.
-- Right-click menus: Copy / Show info on tiles, "Copy folder" on years and months (today: select the node,
-  then Copy all).
-- Preferences → Advanced: worker count (fixed at 2) and an "Open logs folder" button.
 - Faster cold CI builds (a `ci` profile with unoptimised dependencies).
-- Listings: AppImageHub, AUR. A landing page (GitHub Pages) and a repo social-preview image.
+
+**Later, once there are more users:** listings (AppImageHub, AUR), a landing page (GitHub Pages) and a
+repo social-preview image.
 
 **Later (v2+):** delete from the phone after copying (needs its own design and explicit confirmation; over PTP,
 deletes skip Recently Deleted and edited items can't be deleted), upload to S3 / cloud

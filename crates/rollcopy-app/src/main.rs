@@ -15,6 +15,7 @@ mod library_bar;
 mod lifecycle;
 mod list;
 mod log;
+mod menus;
 mod notify;
 mod palette;
 mod paths;
@@ -193,6 +194,10 @@ fn main() {
         // it can save its state.
         cx.on_action(|_: &view::OpenPreferences, cx| prefs_window::open(cx));
         cx.on_action(|_: &view::ViewOnGitHub, cx| cx.open_url(update::REPO_URL));
+        // With rollcopy.log selected where the file manager can do that.
+        cx.on_action(|_: &view::OpenLogsFolder, _| {
+            desktop::show_in_folder(&paths::app_dirs().log())
+        });
         // The main window answers this itself, adding the phone model.
         // Collected in the background: it runs `usbmuxd` and `ffmpeg`.
         cx.on_action(|_: &view::ReportIssue, cx| {

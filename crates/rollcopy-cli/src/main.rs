@@ -29,7 +29,7 @@ commands:
   pull PATH DEST       copy one file from the phone to DEST on this computer
   convert SRC DST [--h264]
                        convert a local HEIC to JPG or MOV to MP4 (no phone needed)
-  copy --month YYYY-MM --dest DIR [--overwrite] [--h264]
+  copy --month YYYY-MM --dest DIR [--overwrite] [--h264] [--workers N]
                        copy one month from the phone like the app does
   watch                follow the connection guide (asks to Trust if needed)
   library [--list] [--dcim]
@@ -417,6 +417,9 @@ async fn cmd_copy(udid: Option<String>, args: &[String]) -> Result<(), DeviceErr
     };
     if args.iter().any(|a| a == "--h264") {
         settings.video_mode = rollcopy_convert::VideoMode::H264;
+    }
+    if let Some(n) = flag_value(args, "--workers") {
+        settings.workers = n.parse().map_err(|_| usage())?;
     }
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let staging = cache_dir(&udid).join("staging");

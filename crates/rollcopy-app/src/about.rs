@@ -12,8 +12,8 @@ use gpui_kit::*;
 use crate::prefs::Prefs;
 use crate::update::{self, UpdateCheck};
 use crate::view::{
-    CheckForUpdates, MainView, OpenPreferences, Quit, ReportIssue, ShowAbout, ShowShortcuts,
-    ShowWelcome, ViewOnGitHub, btn, muted,
+    CheckForUpdates, MainView, OpenLogsFolder, OpenPreferences, Quit, ReportIssue, ShowAbout,
+    ShowShortcuts, ShowWelcome, ViewOnGitHub, btn, muted,
 };
 
 /// Path the app icon is served under (see `main.rs` asset source).
@@ -97,6 +97,7 @@ impl MainView {
                 menu.separator()
                     .menu("View on GitHub", Box::new(ViewOnGitHub))
                     .menu("Report an Issue", Box::new(ReportIssue))
+                    .menu("Open Logs Folder", Box::new(OpenLogsFolder))
                     .separator()
                     .menu("Getting Started", Box::new(ShowWelcome))
                     .menu("Keyboard Shortcuts", Box::new(ShowShortcuts))

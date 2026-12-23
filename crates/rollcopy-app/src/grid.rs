@@ -7,6 +7,7 @@ use std::ops::Range;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenu};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -154,6 +155,10 @@ impl MainView {
         }
 
         let header = self.render_grid_header(cx).into_any_element();
+        let view = cx.entity().downgrade();
+        let items_menu = move |menu, _: &mut Window, cx: &mut Context<PopupMenu>| {
+            Self::items_menu(&view, menu, cx)
+        };
         let body = if self.visible.is_empty() {
             self.render_empty(cx)
         } else if self.list_view {
@@ -164,6 +169,7 @@ impl MainView {
                 .child(self.render_list_header(cx))
                 .child(
                     div()
+                        .id("list-body")
                         .relative()
                         .flex_1()
                         .min_h_0()
@@ -182,11 +188,13 @@ impl MainView {
                             .px(px(PAD))
                             .pb(px(PAD)),
                         )
-                        .vertical_scrollbar(&self.grid_scroll),
+                        .vertical_scrollbar(&self.grid_scroll)
+                        .context_menu(items_menu),
                 )
                 .into_any_element()
         } else {
             div()
+                .id("grid-body")
                 .relative()
                 .flex_1()
                 .min_h_0()
@@ -202,6 +210,7 @@ impl MainView {
                     .pb(px(PAD)),
                 )
                 .vertical_scrollbar(&self.grid_list)
+                .context_menu(items_menu)
                 .into_any_element()
         };
 
@@ -567,6 +576,14 @@ impl MainView {
                 window.focus(&this.focus, cx);
                 cx.notify();
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _, window, cx| {
+                    this.right_press_item(pos);
+                    window.focus(&this.focus, cx);
+                    cx.notify();
+                }),
+            )
             .into_any_element()
     }
 

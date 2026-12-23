@@ -243,6 +243,38 @@ fn pages() -> Vec<SettingPage> {
                             "Saves the short video part next to the photo (IMG_0001.MP4 in that \
                              month's videos folder). Off: the still photo only.",
                         ),
+                    )
+                    .item(
+                        SettingItem::new(
+                            "Copy at once",
+                            SettingField::dropdown(
+                                options(&[
+                                    ("0", "Automatic"),
+                                    ("1", "1 file"),
+                                    ("2", "2 files"),
+                                    ("3", "3 files"),
+                                    ("4", "4 files"),
+                                ]),
+                                |cx| {
+                                    Prefs::get(cx)
+                                        .config
+                                        .conversion
+                                        .copy_at_once
+                                        .to_string()
+                                        .into()
+                                },
+                                |v, cx| {
+                                    if let Ok(n) = v.parse::<u8>() {
+                                        Prefs::update_config(cx, |c| c.conversion.copy_at_once = n)
+                                    }
+                                },
+                            ),
+                        )
+                        .description(
+                            "Each file uses its own phone connection and conversion. More is \
+                             faster on a fast computer. Automatic: 4 with 8 or more CPU \
+                             threads, else 2.",
+                        ),
                     ),
             ),
         SettingPage::new("Library").group(

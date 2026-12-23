@@ -55,6 +55,7 @@ actions!(
         CheckForUpdates,
         ViewOnGitHub,
         ReportIssue,
+        OpenLogsFolder,
         ReloadLibrary,
         FocusSearch,
         ToggleInfo,

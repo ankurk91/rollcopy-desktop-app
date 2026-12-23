@@ -18,9 +18,6 @@ use crate::layout::{ConflictPolicy, Settings, Target, output_name, resolve_dest}
 
 pub type JobId = u64;
 
-/// Jobs that run at once. Each holds one AFC connection and does its own
-/// conversion, so this also caps ffmpeg processes (PLAN §7.6).
-const WORKERS: usize = 2;
 /// Automatic retries for a real per-file failure before it is left to the user.
 const AUTO_RETRIES: u32 = 1;
 /// After a read fails while the phone is still listed, try to reconnect this
@@ -631,7 +628,10 @@ impl<O: Opener> Manager<O> {
 
     /// Starts jobs while there is a free worker and nothing is paused.
     fn dispatch(&mut self, done_tx: &UnboundedSender<Done<O::Media>>) {
-        while !self.stopping && self.running.len() < WORKERS && self.pause_reason().is_none() {
+        // Jobs that run at once. Each holds one AFC connection and does its
+        // own conversion, so this also caps ffmpeg processes (PLAN §7.6).
+        let workers = self.settings.workers.clamp(1, crate::layout::MAX_WORKERS);
+        while !self.stopping && self.running.len() < workers && self.pause_reason().is_none() {
             let Some(id) = self.pending.pop_front() else {
                 break;
             };
