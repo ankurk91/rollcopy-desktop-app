@@ -47,7 +47,7 @@
   <screenshots>
     <screenshot type="default">
       <caption>The library by year and month, with filters and the info pane</caption>
-      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.11.0/.github/screenshot.jpg</image>
+      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.12.0/.github/screenshot.jpg</image>
     </screenshot>
   </screenshots>
   <categories>
@@ -77,6 +77,17 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.12.0" date="2026-12-28">
+      <description>
+        <ul>
+          <li>Faster copying: up to 4 files at once (Preferences → Conversion → Copy at once; automatic by default)</li>
+          <li>Right-click menus on items and on years, months and albums in the sidebar</li>
+          <li>Open Logs Folder in the menu</li>
+          <li>Reconnecting after the iPhone stops trusting the computer is smoother, without a brief error</li>
+          <li>The log names any part of the Photos library a new iOS version changed</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.11.0" date="2026-12-09">
       <description>
         <ul>
