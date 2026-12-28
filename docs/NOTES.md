@@ -28,6 +28,16 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   reconnect probe forever (audit NEW-02, REL-05).
 - After a read error while the phone is still listed, the queue re-opens it every 2 s and resumes by
   itself (REL-04).
+- usbmuxd itself can delete a good pair record: after a quick unplug/replug (the phone attached and
+  detached within 70 ms), its preflight logged "The stored pair record for device … is invalid. Removing."
+  (usbmuxd 1.1.1, 2026-12-28). The next plug-in asks for Trust again; Rollcopy's guide handles it (one
+  prompt, paired in seconds, also with the file manager open). If a user reports "it asked me to Trust
+  again", this is the likely reason: `journalctl -u usbmuxd` shows it.
+- The file manager (gvfs) opens the iPhone two ways: `gphoto2://` (PTP, the camera interface) and
+  `afc://`. On an iPhone 15 with a large library, Nemo's `gphoto2://` listing fails after ~36 s ("Failed to
+  get folder list: -10: Timeout reading from or writing to the port"), also after a replug with nothing
+  else running: libgphoto2 lists every object first. `afc://` lists at once. Rollcopy copies normally
+  meanwhile (2026-12-28). Not ours to fix; if users ask, it's gvfs/libgphoto2.
 - In VirtualBox the user must be in the `vboxusers` group, and a USB filter for vendor `05ac` is needed
   because the iPhone re-enumerates when Trust is tapped.
 

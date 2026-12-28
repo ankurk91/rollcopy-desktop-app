@@ -354,10 +354,11 @@ layout (`tests/fixtures/photos-ios27.sql`, Apple's CREATE TABLE statements only)
 **4. GNOME/Cinnamon auto-mounts the phone (gvfs).** Checked 2026-12-09: `gvfs-afc-volume-monitor` and
 `gvfs-gphoto2-volume-monitor` run on the development laptop (Mint 22, gvfs 1.54), and Rollcopy has worked next
 to them in every release. usbmuxd multiplexes AFC clients, and PTP uses a different USB interface.
-*Remaining risk:* gvfs's AFC backend (libimobiledevice) could send its own pair request for an unpaired phone,
-showing Trust twice.
-*Next:* two tests: (a) open the iPhone in the file manager while Rollcopy copies; (b) plug in a phone with no
-pair record while the file manager is open. If either conflicts, add a hint to the guide.
+(a) Tested 2026-12-28 (iPhone 15, iOS 27.3, Nemo): 9 back-to-back copies of one month at 4 at once while
+the phone was open in the file manager, all complete, no failures or pauses, ~15 s each as without it. The
+file manager itself couldn't list the phone (gphoto2 timeout, see NOTES), also with nothing copying.
+(b) Tested the same day: with no pair record and the file manager open, plugging in showed Trust **once**;
+Rollcopy paired in 9 s and loaded the library. gvfs only waited for the record. Nothing left to do here.
 
 **5. Bundled libheif misses distro security fixes.** It decodes HEICs other people sent. *Protection:* the release
 checklist in NOTES.md says to check libheif releases and CVEs before each release and bump libheif-rs if needed.
