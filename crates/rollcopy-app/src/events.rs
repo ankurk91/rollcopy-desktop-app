@@ -31,7 +31,14 @@ impl MainView {
             }
             Event::Tray(action) => self.on_tray_action(action, window, cx),
             Event::Phase(p) => {
-                crate::applog!("phase: {}", phase_label(&p));
+                // The error text says why (device and usbmuxd errors only:
+                // no names or paths); the phase name alone didn't.
+                match &p {
+                    Phase::Failed { message, .. } | Phase::PairingFailed { message, .. } => {
+                        crate::applog!("phase: {} ({message})", phase_label(&p))
+                    }
+                    _ => crate::applog!("phase: {}", phase_label(&p)),
+                }
                 let same_phone = p.udid().is_some() && p.udid() == self.phase.udid();
                 if !matches!(p, Phase::Ready { .. }) || !same_phone {
                     self.reloading = false;

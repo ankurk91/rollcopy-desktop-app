@@ -162,6 +162,17 @@ fn after_pair(udid: &str, result: Result<(), DeviceError>, failures: &mut u32) -
     }
 }
 
+/// What to show while a pair request starts: "waiting for Trust", unless
+/// the last answer was that the phone is locked. Only a new answer from the
+/// phone changes that; otherwise every retry would flip the guide between
+/// the two (seen 2026-12-28 on a locked phone with a rejected pair record).
+fn waiting_unless_locked(last: Option<&Phase>, udid: String) -> Phase {
+    match last {
+        Some(Phase::Locked { udid: u }) if *u == udid => Phase::Locked { udid },
+        _ => Phase::WaitingForTrust { udid },
+    }
+}
+
 impl Drop for Tracked {
     fn drop(&mut self) {
         if let Some(t) = self.pairing.take() {
@@ -290,12 +301,12 @@ pub async fn watch(emit: impl FnMut(Phase)) {
                     let u = udid.clone();
                     t.pairing = Some(tokio::spawn(async move { pair(&u).await }));
                 }
-                out.send(Phase::WaitingForTrust { udid });
+                out.send(waiting_unless_locked(out.last.as_ref(), udid));
             }
             Err(DeviceError::StalePairing) => {
                 let u = udid.clone();
                 t.pairing = Some(tokio::spawn(async move { pair(&u).await }));
-                out.send(Phase::WaitingForTrust { udid });
+                out.send(waiting_unless_locked(out.last.as_ref(), udid));
             }
             Err(DeviceError::PairingPending) => out.send(Phase::WaitingForTrust { udid }),
             Err(DeviceError::PairingDenied) => {
@@ -328,6 +339,21 @@ async fn open_and_read(udid: &str) -> Result<DeviceInfo, DeviceError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_locked_phone_stays_locked_while_pairing_retries() {
+        let locked = Phase::Locked { udid: "u".into() };
+        assert_eq!(waiting_unless_locked(Some(&locked), "u".into()), locked);
+        // Another phone, or no answer yet: waiting for Trust.
+        assert_eq!(
+            waiting_unless_locked(Some(&locked), "v".into()),
+            Phase::WaitingForTrust { udid: "v".into() }
+        );
+        assert_eq!(
+            waiting_unless_locked(None, "u".into()),
+            Phase::WaitingForTrust { udid: "u".into() }
+        );
+    }
 
     #[test]
     fn follows_the_phone_on_the_cable() {

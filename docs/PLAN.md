@@ -368,7 +368,6 @@ checklist in NOTES.md says to check libheif releases and CVEs before each releas
 | What | How to test |
 |---|---|
 | A long copy while the phone auto-locks | Auto-Lock 30 s, copy ~2 GB without touching the phone. Worst case is a pause that resumes. If it never pauses, add no lock-screen tip. |
-| Re-pairing after `InvalidHostID` | Laptop side only: back up `/var/lib/lockdown/<udid>.plist`, change its `HostID`, plug in; the phone should reject it and the app re-pair. Restore the backup if not. |
 | A second device (another iPhone, an iPad) | Borrow one; check model names, the device switch, the per-device destination. |
 
 No open questions for the user right now.

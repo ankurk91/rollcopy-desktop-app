@@ -259,11 +259,13 @@ pub async fn pair(udid: &str) -> Result<()> {
     let host_name = std::fs::read_to_string("/proc/sys/kernel/hostname")
         .map(|h| h.trim().to_owned())
         .unwrap_or_else(|_| "Linux".to_owned());
-    let record = lockdown.pair(host_id, buid, Some(&host_name)).await?;
+    let record = lockdown
+        .pair(host_id.clone(), buid, Some(&host_name))
+        .await?;
 
     let bytes = record.serialize()?;
     let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
-    if mux.save_pair_record(udid, bytes.clone()).await.is_ok() {
+    if mux.save_pair_record(udid, bytes.clone()).await.is_ok() || saved(udid, &host_id).await {
         return Ok(());
     }
     // usbmuxd refused, e.g. because a record already exists (its own pairing
@@ -273,8 +275,23 @@ pub async fn pair(udid: &str) -> Result<()> {
     let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
     let _ = mux.delete_pair_record(udid).await;
     let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
-    mux.save_pair_record(udid, bytes).await?;
-    Ok(())
+    match mux.save_pair_record(udid, bytes).await {
+        Err(_) if saved(udid, &host_id).await => Ok(()),
+        other => other.map_err(Into::into),
+    }
+}
+
+/// Whether usbmuxd now holds our new record. usbmuxd 1.1.1 (Ubuntu 24.04)
+/// can write the file and still answer `SavePairRecord` with an error code
+/// when a record was there before (seen 2026-12-28): reading it back is
+/// the real answer.
+async fn saved(udid: &str, host_id: &str) -> bool {
+    let Ok(mut mux) = crate::mux::connect().await else {
+        return false;
+    };
+    mux.get_pair_record(udid)
+        .await
+        .is_ok_and(|r| r.host_id == host_id)
 }
 
 #[cfg(test)]

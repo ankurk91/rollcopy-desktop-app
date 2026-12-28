@@ -33,6 +33,14 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   (usbmuxd 1.1.1, 2026-12-28). The next plug-in asks for Trust again; Rollcopy's guide handles it (one
   prompt, paired in seconds, also with the file manager open). If a user reports "it asked me to Trust
   again", this is the likely reason: `journalctl -u usbmuxd` shows it.
+- A rejected pair record (`InvalidHostID`; tested 2026-12-28 by changing `HostID` in the local record):
+  the guide re-pairs by itself and connects once the phone is unlocked. Over three runs iOS 27.3 showed
+  the Trust prompt once and twice not at all: the new record has new keys but the same `SystemBUID`, and
+  iOS seems to remember the computer by that, at least for a while. While the phone was locked, each
+  retry used to flip the guide between "waiting for Trust" and "locked"; it now stays on "locked".
+- usbmuxd 1.1.1 can write a pair record and still answer `SavePairRecord` with an error code when a
+  record existed before. Rollcopy showed a 2 s "failed" until it learned to read the record back and
+  compare `HostID` (`session.rs`, `saved`).
 - The file manager (gvfs) opens the iPhone two ways: `gphoto2://` (PTP, the camera interface) and
   `afc://`. On an iPhone 15 with a large library, Nemo's `gphoto2://` listing fails after ~36 s ("Failed to
   get folder list: -10: Timeout reading from or writing to the port"), also after a replug with nothing
