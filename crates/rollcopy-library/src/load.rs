@@ -26,11 +26,11 @@ const SNAPSHOT_TRIES: usize = 3;
 /// Where the item list came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
-    PhotosDb,
+    /// `missing`: tables and columns the reader expected and didn't find
+    /// (names only); empty when the layout is the known one.
+    PhotosDb { missing: Vec<String> },
     /// Plain `DCIM/` listing; `reason` says why the database wasn't used.
-    DcimScan {
-        reason: String,
-    },
+    DcimScan { reason: String },
 }
 
 #[derive(Debug, Clone)]
@@ -101,7 +101,7 @@ async fn remote_state(
 async fn read_from_db(
     fs: &mut MediaFs,
     dir: &Path,
-) -> Result<Result<Vec<Asset>, String>, DeviceError> {
+) -> Result<Result<(Vec<Asset>, Vec<String>), String>, DeviceError> {
     // Also when the load is cancelled (its task dropped at an await), so
     // the copy never outlives the load (audit SEC-02; review R5).
     let _cleanup = RemoveDbOnDrop(dir);
@@ -119,7 +119,7 @@ async fn read_from_db(
         };
         let read = tokio::task::spawn_blocking(move || {
             photos_db::prepare(&path)?;
-            photos_db::read_assets(&path)
+            photos_db::read_library(&path)
         })
         .await
         .map_err(|e| DeviceError::Other(e.to_string()))?;
@@ -304,12 +304,12 @@ pub async fn load(session: &Session, cache_dir: &Path) -> Result<Library, Device
     let from_db = read_from_db(&mut fs, cache_dir).await?;
     // Only items from the database have the ids the index uses.
     let labels = match &from_db {
-        Ok(a) if !a.is_empty() => read_phone_search(&mut fs, cache_dir).await,
+        Ok((a, _)) if !a.is_empty() => read_phone_search(&mut fs, cache_dir).await,
         _ => Err("no Photos database".into()),
     };
 
     let (mut assets, source) = match from_db {
-        Ok(a) if !a.is_empty() => (a, Source::PhotosDb),
+        Ok((a, missing)) if !a.is_empty() => (a, Source::PhotosDb { missing }),
         Ok(_) => (
             scan_dcim(&mut fs).await?,
             Source::DcimScan {

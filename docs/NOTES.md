@@ -44,7 +44,15 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   with `ZKIND = 2`, edit time in `ZADJUSTMENTTIMESTAMP`. Captions in `ZASSETDESCRIPTION.ZLONGDESCRIPTION`,
   joined on `ZASSETATTRIBUTES` = `ZADDITIONALASSETATTRIBUTES.Z_PK` (not the asset's pk). Keywords in
   `ZKEYWORD.ZTITLE`, through a `Z_<n>KEYWORDS` table whose other column points at
-  `ZADDITIONALASSETATTRIBUTES` too (`Z_<n>ASSETATTRIBUTES`).
+  `ZADDITIONALASSETATTRIBUTES` too (`Z_<n>ASSETATTRIBUTES`). The join tables' numbers move between
+  iOS point releases (`Z_34ASSETS`/`Z_53KEYWORDS` on 27.0, `Z_35ASSETS`/`Z_54KEYWORDS` on 27.3).
+- Anything the reader expects and doesn't find is logged once per load (`Photos.sqlite: not found:
+  ZASSET.ZHIDDEN, …`, names only; the CLI's `library` prints it too). A clean load logs "every expected
+  table and column found".
+- New iOS: copy `Photos.sqlite` (+ `-wal`) off the phone, checkpoint it, and save the `CREATE TABLE`
+  statements of the tables the reader uses as `crates/rollcopy-library/tests/fixtures/photos-ios<N>.sql`
+  (no rows, no indexes or triggers; check it holds nothing else); add it to `LAYOUTS` in
+  `tests/ios_layouts.rs`. Delete the copy.
 - The phone's Photos search index is `PhotoData/Caches/search/leo.sqlite` (not `psi.sqlite` on iOS 27):
   `items.identifier` = `ZASSET.ZUUID`, `items.lexeme_ids` = little-endian u32 ids into `lexicon`.
   `lexicon_fts` uses Apple's own `LEONLTokenizer`, so don't query it (SQLite errors "no such

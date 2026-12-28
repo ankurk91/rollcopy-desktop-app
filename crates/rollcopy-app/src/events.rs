@@ -57,7 +57,15 @@ impl MainView {
                 }
             }
             Event::Library(Ok(mut library)) => {
-                // Counts and reasons only: never words from the index.
+                // Table and column names, counts and reasons only: never
+                // values from the database or words from the index.
+                if let rollcopy_library::Source::PhotosDb { missing } = &library.source {
+                    if missing.is_empty() {
+                        crate::applog!("Photos.sqlite: every expected table and column found");
+                    } else {
+                        crate::applog!("Photos.sqlite: not found: {}", missing.join(", "));
+                    }
+                }
                 match &library.phone_labels {
                     Ok(n) => crate::applog!("phone search index: words for {n} items"),
                     Err(why) => crate::applog!("phone search index not used: {why}"),

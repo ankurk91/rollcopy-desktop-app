@@ -255,7 +255,11 @@ async fn cmd_library(udid: Option<String>, list: bool, dcim_only: bool) -> Resul
     };
 
     match &lib.source {
-        Source::PhotosDb => out!("Source: Photos database"),
+        Source::PhotosDb { missing } if missing.is_empty() => out!("Source: Photos database"),
+        Source::PhotosDb { missing } => out!(
+            "Source: Photos database (not found: {})",
+            missing.join(", ")
+        ),
         Source::DcimScan { reason } => out!("Source: DCIM scan ({reason})"),
     }
     match &lib.phone_labels {

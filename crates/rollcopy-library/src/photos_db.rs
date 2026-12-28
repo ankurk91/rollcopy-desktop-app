@@ -4,6 +4,7 @@
 //! runtime: only `ZDIRECTORY` and `ZFILENAME` are required, and every other
 //! field is read when present and left empty otherwise.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -58,6 +59,15 @@ pub fn prepare(db_path: &Path) -> Result<(), DbError> {
 /// Opens the database copy read-only and returns every asset row, trashed
 /// ones included (callers decide what to show).
 pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
+    read_library(db_path).map(|(assets, _)| assets)
+}
+
+/// Like [`read_assets`], plus what the reader looked for and didn't find:
+/// table and column names only (`ZASSET.ZHIDDEN`, `ZASSETDESCRIPTION
+/// (captions)`), never values. Empty when the layout is the one we know.
+/// A new iOS that renames something shows up here instead of as a field
+/// that is quietly empty (PLAN §11, risk 3).
+pub fn read_library(db_path: &Path) -> Result<(Vec<Asset>, Vec<String>), DbError> {
     let conn = Connection::open_with_flags(
         db_path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -69,37 +79,41 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
             "ZASSET has no ZDIRECTORY/ZFILENAME columns".into(),
         ));
     }
+    let missing = RefCell::new(Vec::new());
+    let note = |what: String| missing.borrow_mut().push(what);
     let attrs = columns(&conn, "ZADDITIONALASSETATTRIBUTES").unwrap_or_default();
     let join = attrs.contains("ZASSET");
+    if !join {
+        note("ZADDITIONALASSETATTRIBUTES (time zone, size, source app, place)".into());
+    }
     let ext = columns(&conn, "ZEXTENDEDATTRIBUTES").unwrap_or_default();
     let join_ext = ext.contains("ZASSET");
+    if !join_ext {
+        note("ZEXTENDEDATTRIBUTES (camera details)".into());
+    }
     // Captions (iOS 14+): one row per captioned item, pointing back at its
     // attributes row (verified on iOS 27).
     let desc = columns(&conn, "ZASSETDESCRIPTION").unwrap_or_default();
     let join_desc = join && desc.contains("ZASSETATTRIBUTES") && desc.contains("ZLONGDESCRIPTION");
+    if join && !join_desc {
+        note("ZASSETDESCRIPTION (captions)".into());
+    }
 
-    // Each optional column becomes `NULL` when missing, keeping indexes fixed.
-    let col = |name: &str| {
-        if a.contains(name) {
-            format!("a.{name}")
+    // Each optional column becomes `NULL` when missing, keeping indexes
+    // fixed, and is noted (once its table is there at all).
+    let pick = |cols: &HashSet<String>, present: bool, table: &str, alias: &str, name: &str| {
+        if present && cols.contains(name) {
+            format!("{alias}.{name}")
         } else {
+            if present {
+                note(format!("{table}.{name}"));
+            }
             "NULL".to_owned()
         }
     };
-    let attr = |name: &str| {
-        if join && attrs.contains(name) {
-            format!("x.{name}")
-        } else {
-            "NULL".to_owned()
-        }
-    };
-    let extc = |name: &str| {
-        if join_ext && ext.contains(name) {
-            format!("e.{name}")
-        } else {
-            "NULL".to_owned()
-        }
-    };
+    let col = |name: &str| pick(&a, true, "ZASSET", "a", name);
+    let attr = |name: &str| pick(&attrs, join, "ZADDITIONALASSETATTRIBUTES", "x", name);
+    let extc = |name: &str| pick(&ext, join_ext, "ZEXTENDEDATTRIBUTES", "e", name);
     let sql = format!(
         "SELECT a.ZDIRECTORY, a.ZFILENAME, {kind}, {subtype}, {date}, {tz}, {w}, {h}, {dur},
                 {fav}, {hidden}, {trashed}, {lat}, {lon}, {size},
@@ -159,8 +173,24 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
         },
     );
 
-    let albums = read_albums(&conn).unwrap_or_default();
-    let keywords = read_keywords(&conn).unwrap_or_default();
+    let albums = read_albums(&conn)
+        .unwrap_or_else(|e| {
+            note(format!("albums ({e})"));
+            Some(HashMap::new())
+        })
+        .unwrap_or_else(|| {
+            note("album tables (ZGENERICALBUM, Z_<n>ASSETS)".into());
+            HashMap::new()
+        });
+    let keywords = read_keywords(&conn)
+        .unwrap_or_else(|e| {
+            note(format!("keywords ({e})"));
+            Some(HashMap::new())
+        })
+        .unwrap_or_else(|| {
+            note("keyword tables (ZKEYWORD, Z_<n>KEYWORDS)".into());
+            HashMap::new()
+        });
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], row_to_asset)?;
     let mut out = Vec::new();
@@ -175,11 +205,12 @@ pub fn read_assets(db_path: &Path) -> Result<Vec<Asset>, DbError> {
             out.push(asset);
         }
     }
-    Ok(out)
+    Ok((out, missing.into_inner()))
 }
 
 /// `Z_<digits><suffix>`: Core Data names join columns by entity number,
-/// which changes between iOS versions (`Z_34ALBUMS`, `Z_3ASSETS` on iOS 27).
+/// which changes between iOS versions (`Z_34ALBUMS`, `Z_3ASSETS` on iOS 27.0;
+/// `Z_35ALBUMS` on 27.3).
 fn is_numbered(col: &str, suffix: &str) -> bool {
     col.strip_prefix("Z_")
         .and_then(|r| r.strip_suffix(suffix))
@@ -187,12 +218,12 @@ fn is_numbered(col: &str, suffix: &str) -> bool {
 }
 
 /// User album titles per asset primary key. Finds the album↔asset join
-/// table by its column names; returns an empty map if there is none.
-fn read_albums(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>>> {
+/// table by its column names; `None` if a piece is missing.
+fn read_albums(conn: &Connection) -> rusqlite::Result<Option<HashMap<i64, Vec<String>>>> {
     let mut out: HashMap<i64, Vec<String>> = HashMap::new();
     let album_cols = columns(conn, "ZGENERICALBUM").unwrap_or_default();
     if !album_cols.contains("ZTITLE") || !album_cols.contains("ZKIND") {
-        return Ok(out);
+        return Ok(None);
     }
     let tables: Vec<String> = conn
         .prepare(
@@ -212,7 +243,7 @@ fn read_albums(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>>>
             Some((t.clone(), album, asset))
         });
     let Some((table, album_col, asset_col)) = found else {
-        return Ok(out);
+        return Ok(None);
     };
     let trashed = if album_cols.contains("ZTRASHEDSTATE") {
         "AND (g.ZTRASHEDSTATE IS NULL OR g.ZTRASHEDSTATE = 0)"
@@ -232,19 +263,19 @@ fn read_albums(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>>>
         let (pk, title) = row?;
         out.entry(pk).or_default().push(title);
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 /// Keywords per asset primary key. They hang off the attributes row
 /// through a `Z_<n>KEYWORDS` join table (`Z_1KEYWORDS` with
-/// `Z_1ASSETATTRIBUTES` and `Z_53KEYWORDS` on iOS 27); empty if any piece
-/// is missing.
-fn read_keywords(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>>> {
+/// `Z_1ASSETATTRIBUTES` and `Z_54KEYWORDS` on iOS 27.3); `None` if any
+/// piece is missing.
+fn read_keywords(conn: &Connection) -> rusqlite::Result<Option<HashMap<i64, Vec<String>>>> {
     let mut out: HashMap<i64, Vec<String>> = HashMap::new();
     let kw = columns(conn, "ZKEYWORD").unwrap_or_default();
     let attrs = columns(conn, "ZADDITIONALASSETATTRIBUTES").unwrap_or_default();
     if !kw.contains("ZTITLE") || !attrs.contains("ZASSET") {
-        return Ok(out);
+        return Ok(None);
     }
     let tables: Vec<String> = conn
         .prepare(
@@ -266,7 +297,7 @@ fn read_keywords(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>
             Some((t.clone(), attr, word))
         });
     let Some((table, attr_col, word_col)) = found else {
-        return Ok(out);
+        return Ok(None);
     };
     let sql = format!(
         "SELECT x.ZASSET, k.ZTITLE FROM {table} j
@@ -284,7 +315,7 @@ fn read_keywords(conn: &Connection) -> rusqlite::Result<HashMap<i64, Vec<String>
             out.entry(pk).or_default().push(title.to_owned());
         }
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 /// The street address in `ZREVERSELOCATIONDATA`, an NSKeyedArchiver plist

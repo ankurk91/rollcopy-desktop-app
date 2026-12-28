@@ -345,12 +345,11 @@ on a newer version know to report.
 
 **3. The Photos.sqlite schema changes.** *Protection:* columns are detected at runtime, join tables are found by
 column names, optional parts become NULL when missing, and an unreadable database falls back to `DCIM/`
-(the status bar says so). The search index is optional too.
-*Gap:* tests use hand-written schemas, and a missing optional column (captions, albums, location) degrades
-**silently**, so a renamed column in a new iOS would only show up as "my captions are gone".
-*Next:* (a) log one line per load naming the optional parts that weren't found (table/column names only, no
-data); (b) save the iOS 27 schema as a test fixture, DDL only from `sqlite3 Photos.sqlite .schema` (Apple's
-table definitions, no rows, no personal data), and test the reader against it; add a fixture per new iOS.
+(the status bar says so). The search index is optional too. Since 2026-12-28, anything the reader expects and
+doesn't find is logged by name once per load (table and column names only), so a renamed column shows up
+in a user's log instead of as quietly missing captions; and the reader is tested against the real iOS 27.3
+layout (`tests/fixtures/photos-ios27.sql`, Apple's CREATE TABLE statements only).
+*Next:* with each new iOS, add its layout as a fixture (steps in NOTES.md) and run the tests.
 
 **4. GNOME/Cinnamon auto-mounts the phone (gvfs).** Checked 2026-12-09: `gvfs-afc-volume-monitor` and
 `gvfs-gphoto2-volume-monitor` run on the development laptop (Mint 22, gvfs 1.54), and Rollcopy has worked next
@@ -375,7 +374,7 @@ No open questions for the user right now.
 
 ## 12. Backlog
 
-- Faster cold CI builds (a `ci` profile with unoptimised dependencies).
+Nothing queued; features and stability come first.
 
 **Later, once there are more users:** listings (AppImageHub, AUR), a landing page (GitHub Pages) and a
 repo social-preview image.
