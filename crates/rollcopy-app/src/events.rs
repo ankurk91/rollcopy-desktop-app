@@ -430,6 +430,8 @@ impl MainView {
             light_panel: !gpui_kit::component::ActiveTheme::theme(cx).is_dark(),
         };
         if self.last_tray.as_ref() != Some(&state) {
+            #[cfg(windows)]
+            crate::tray_windows::update(&state);
             let _ = self.tray_tx.try_send(state.clone());
             self.last_tray = Some(state);
         }

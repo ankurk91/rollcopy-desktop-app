@@ -265,6 +265,8 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        #[cfg(windows)]
+        crate::tray_windows::start(worker.events_tx.clone());
         let events = worker.events;
         let tray_tx = worker.tray;
         // `spawn_in` so event handling can reach the window (tray "Show").

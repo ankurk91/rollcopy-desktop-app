@@ -224,6 +224,10 @@ pub struct Worker {
     /// The transfer queue, once the device thread has started it; quitting
     /// stops it through this (review N4).
     pub queue: std::sync::Arc<std::sync::OnceLock<QueueHandle>>,
+    /// Lets the Windows tray, made on the UI thread, send its clicks the
+    /// way the worker sends the Linux tray's.
+    #[cfg(windows)]
+    pub events_tx: async_channel::Sender<Event>,
 }
 
 impl CachePaths {
@@ -249,6 +253,8 @@ impl CachePaths {
 pub fn spawn(paths: CachePaths) -> Worker {
     paths.tidy();
     let (ev_tx, ev_rx) = async_channel::unbounded();
+    #[cfg(windows)]
+    let events_tx = ev_tx.clone();
     let (cmd_tx, cmd_rx) = async_channel::unbounded();
     let (tray_tx, tray_rx) = async_channel::unbounded();
     let queue_slot = std::sync::Arc::new(std::sync::OnceLock::new());
@@ -275,7 +281,11 @@ pub fn spawn(paths: CachePaths) -> Worker {
                     );
                 }
                 tokio::spawn(crate::instance::serve(paths.state.clone(), ev_tx.clone()));
+                #[cfg(unix)]
                 start_tray(tray_rx, ev_tx.clone());
+                // Windows' tray lives on the UI thread (`tray_windows.rs`).
+                #[cfg(windows)]
+                drop(tray_rx);
                 let queue = start_queue(&paths, ev_tx.clone());
                 let _ = queue_for_thread.set(queue.clone());
                 let loads = Loader::default();
@@ -296,10 +306,13 @@ pub fn spawn(paths: CachePaths) -> Worker {
         commands: cmd_tx,
         tray: tray_tx,
         queue: queue_slot,
+        #[cfg(windows)]
+        events_tx,
     }
 }
 
 /// Starts the tray icon and forwards its menu actions to the UI.
+#[cfg(unix)]
 fn start_tray(
     updates: async_channel::Receiver<crate::tray::TrayState>,
     tx: async_channel::Sender<Event>,

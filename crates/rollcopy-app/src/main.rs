@@ -35,6 +35,8 @@ mod theme;
 mod toolbar;
 mod transfers;
 mod tray;
+#[cfg(windows)]
+mod tray_windows;
 mod tree;
 mod update;
 mod view;
