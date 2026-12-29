@@ -238,6 +238,34 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   names of the same width (e.g. a neutral first name) so icons don't shift. Save as JPEG ~82 quality
   and bump the `?v=N` on the README link so GitHub's image cache refreshes.
 
+## Windows port (in progress, branch `windows-poc`)
+
+Plan and checklist: GitHub issue #2. Built by `.github/workflows/windows.yml` (no local Windows
+toolchain: `ring` needs MSVC's tools); tested in a Windows 11 VM with USB passthrough.
+
+- **Phone access needs Apple Devices** (Microsoft Store) or iTunes: it installs Apple Mobile Device
+  Service, which idevice reaches on 127.0.0.1:27015 (`UsbmuxdAddr::default()` on Windows). Without it
+  Windows only sees the phone as a camera. Trust works as on Linux.
+- **Static C runtime** (`.cargo/config.toml`, Windows target only): a fresh Windows has no
+  `VCRUNTIME140.dll`, and the exe exited silently with STATUS_DLL_NOT_FOUND (-1073741515).
+- **Flushing a file opened read-only fails on Windows** (access denied); Linux allows it. Settings
+  never saved until `config::save` flushed through the handle that wrote the file.
+- **Transparent window background hides the native title bar** (no title, buttons only on hover), so
+  Windows asks for an opaque one. gpui colours the native title bar by Windows' light/dark setting,
+  not Rollcopy's theme; following the app theme means drawing the title bar ourselves.
+- **A path through a file reads as "not found" on Windows** (Linux: "not a directory"), so a file in
+  the place of a year folder fails at the write instead of the name check.
+- **HEIC: heifer** (pure Rust, `forbid(unsafe_code)`, MIT or Apache-2.0), pinned exactly; Linux keeps
+  libheif. Checked against libheif on a sample of real iPhone photos (originals and edits, all 8-bit
+  grids, portrait and landscape): every one decoded, same size and rotation, ICC and EXIF byte for byte
+  equal, about 3.4× faster. Pixels differ by PSNR 41–58 dB, as much as libheif's own bilinear and
+  nearest-neighbour chroma upsampling differ from each other, so the HEVC decoding matches and only the
+  chroma filter differs. Linux tests run the heifer module too; `heifer_matches_libheif_on_real_photos`
+  (ignored, `ROLLCOPY_HEIC_DIR`) repeats the check. Not yet seen: 10-bit/HDR-only files, broken files.
+- **Not done yet:** tray, notifications and single-instance (D-Bus on Linux; log says "Unable to open
+  shared memory"), opening files and folders other than Explorer (`xdg-open` elsewhere), free disk
+  space (the full-disk pause can't work), ffmpeg (MOV→MP4), Windows-safe names, installer.
+
 ## Ideas checked and turned down
 
 - **Music:** stored under `iTunes_Control/Music/Fxx/` with scrambled names, metadata in a separate media
@@ -246,18 +274,6 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   `DCIM` don't appear in Photos; the real path is Apple's private sync protocol. Out of scope.
 - **In-app OSM map:** OSM raster tiles are allowed for light desktop use (named User-Agent, cache 7 days,
   attribution, no prefetch) but leak the photo's area; a "Open in Google Maps" link was chosen instead.
-- **Windows port:** possible (gpui has a Windows backend; idevice talks to Apple Mobile Device Service on
-  127.0.0.1:27015; libheif comes from vcpkg 1.23.x on MSVC) but shelved. Needed: platform module for the
-  service check, tray-icon + toast notifications, single-instance over localhost, `CREATE_NO_WINDOW` for
-  ffmpeg, Windows-safe folder names, MSI via cargo-wix with an AppUserModelID shortcut. Plan and
-  checklist: GitHub issue #2.
-  - HEIC decoder option (2026-12-29, suggested on #2 by its maintainer): **heifer**, pure Rust
-    (`forbid(unsafe_code)`, MIT or Apache-2.0, HEVC decoder of its own). It would remove the MSVC libheif
-    build, the LGPL notes and the libheif security-update chore on Linux too. Against: first release
-    October 2026, one main maintainer, very frequent releases. Only with a side-by-side check against
-    libheif on real iPhone photos (pixels, ICC, EXIF, rotation, grids, 10-bit/HDR, edited and Live
-    stills, broken files), pinned exactly. Reminder of why: the system libheif 1.17.6 couldn't open
-    about a third of the photos that 1.23 reads.
 - **Wi-Fi (built and dropped, 2026-12-11):** a working version (iOS 27.2.1) was tested on the phone and
   removed, because the connection only lasts while the screen is on. What it took:
   - Allow it once by cable: set `EnableWifiConnections` (domain `com.apple.mobile.wireless_lockdown`, what

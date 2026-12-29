@@ -19,7 +19,7 @@ not the app id. Licence: MIT.
 
 | In | Out |
 |---|---|
-| Ubuntu 24.04+ / Linux Mint 22+, X11 and Wayland, amd64 | Windows, macOS (Windows port shelved, see NOTES.md) |
+| Ubuntu 24.04+ / Linux Mint 22+, X11 and Wayland, amd64 | macOS; Windows in progress (branch `windows-poc`, see NOTES.md) |
 | iPhone / iPad over a USB cable | Wi-Fi (built and dropped: the phone disconnects when its screen turns off; NOTES.md), iCloud Photos download; Android phones (not planned, ever) |
 | Browse, search, preview, inspect, copy | Deleting from or writing to the phone (§2a, §12) |
 | HEIC → JPG, MOV → MP4 on copy; Live Photos as stills (motion optional) | Editing photos, music, importing into the phone |
