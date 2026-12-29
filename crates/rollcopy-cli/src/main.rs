@@ -207,11 +207,18 @@ async fn cmd_pull(udid: Option<String>, path: &str, dest: PathBuf) -> Result<(),
 }
 
 fn cache_dir(udid: &str) -> PathBuf {
-    let base = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .unwrap_or_else(std::env::temp_dir);
+    // Linux: $XDG_CACHE_HOME or ~/.cache. Windows: %LOCALAPPDATA%.
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    let base = if cfg!(windows) {
+        var("LOCALAPPDATA")
+    } else {
+        var("XDG_CACHE_HOME").or_else(|| var("HOME").map(|h| h.join(".cache")))
+    }
+    .unwrap_or_else(std::env::temp_dir);
     // Separate from the app's cache so both can run at once.
     base.join("rollcopy-cli").join("db").join(udid)
 }
