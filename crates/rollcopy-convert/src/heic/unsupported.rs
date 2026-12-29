@@ -7,7 +7,6 @@ use std::path::Path;
 use crate::ConvertError;
 
 /// Never made here; the same shape as the libheif one.
-#[expect(dead_code, reason = "no HEIC decoder on this platform yet")]
 pub(crate) struct Decoded {
     pub width: u32,
     pub height: u32,

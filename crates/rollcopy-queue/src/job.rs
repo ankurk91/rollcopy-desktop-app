@@ -575,7 +575,8 @@ mod tests {
             std::fs::write(p, b"x").unwrap();
         }
         sweep_orphans(dir.path());
-        assert!(!dead.exists());
+        // Only Linux can tell a dead pid (`/proc`); elsewhere it's kept.
+        assert_eq!(dead.exists(), !cfg!(target_os = "linux"));
         assert!(ours.exists() && photo.exists() && lookalike.exists());
         assert_eq!(orphan_pid(".rollcopy-42-7-IMG_1.JPG.part"), Some(42));
         assert_eq!(orphan_pid("IMG_1.JPG.part"), None);
