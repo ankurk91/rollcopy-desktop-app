@@ -12,7 +12,11 @@ pub fn available(path: &Path) -> Option<u64> {
         let st = rustix::fs::statvfs(existing).ok()?;
         Some(st.f_bavail.saturating_mul(st.f_frsize))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        fs4::available_space(existing).ok()
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = existing;
         None
@@ -77,7 +81,6 @@ pub fn human(bytes: u64) -> String {
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn asks_the_nearest_existing_folder() {
         let dir = tempfile::tempdir().unwrap();

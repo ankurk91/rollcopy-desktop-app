@@ -22,5 +22,9 @@ tokio = { version = "1", features = ["fs", "rt", "sync", "macros", "time"] }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs"] }
 
+# Free disk space on Windows (GetDiskFreeSpaceExW, without unsafe code here).
+[target.'cfg(windows)'.dependencies]
+fs4 = { version = "1.1", default-features = false }
+
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread"] }
