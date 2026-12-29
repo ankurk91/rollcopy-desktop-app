@@ -199,10 +199,12 @@ pub(crate) fn human_size(bytes: u64) -> String {
     }
 }
 
-pub(super) fn spawn_xdg_open(path: PathBuf) {
+pub(super) fn spawn_open(path: PathBuf) {
     // Reap the child on a thread so it doesn't linger as a zombie.
     std::thread::spawn(move || {
-        let _ = std::process::Command::new("xdg-open").arg(path).status();
+        let _ = std::process::Command::new(crate::desktop::OPENER)
+            .arg(path)
+            .status();
     });
 }
 

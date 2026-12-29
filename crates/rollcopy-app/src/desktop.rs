@@ -2,6 +2,19 @@
 
 use std::path::Path;
 
+/// Opens a file with its default app, or a folder in the file manager:
+/// `xdg-open`, or Explorer on Windows (which also asks which app to use
+/// when none is set).
+pub(crate) const OPENER: &str = if cfg!(windows) {
+    "explorer"
+} else {
+    "xdg-open"
+};
+
+/// Whether [`OPENER`]'s exit code tells success from failure. Explorer's
+/// doesn't: it often returns 1 after opening the file fine.
+pub(crate) const OPENER_EXIT_CODE_MEANS_SOMETHING: bool = !cfg!(windows);
+
 /// Opens the file manager at `file`'s folder, with the file selected where
 /// that works well (`org.freedesktop.FileManager1.ShowItems`: Nautilus,
 /// Dolphin…). Nemo (Linux Mint) answers ShowItems by starting `nemo <file>`,
@@ -102,12 +115,7 @@ fn file_manager_is_nemo() -> bool {
 pub fn open_folder(dir: &Path) {
     let dir = dir.to_path_buf();
     std::thread::spawn(move || {
-        let opener = if cfg!(windows) {
-            "explorer"
-        } else {
-            "xdg-open"
-        };
-        let _ = std::process::Command::new(opener).arg(dir).status();
+        let _ = std::process::Command::new(OPENER).arg(dir).status();
     });
 }
 

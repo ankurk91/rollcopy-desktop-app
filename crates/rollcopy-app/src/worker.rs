@@ -59,7 +59,7 @@ pub enum Command {
         udid: String,
         items: Vec<ThumbReq>,
     },
-    /// Copy one file to a temp folder and open it with `xdg-open`.
+    /// Copy one file to a temp folder and open it with its default app.
     Open {
         udid: String,
         device_path: String,
@@ -775,11 +775,11 @@ async fn open_file(
     } else {
         dest
     };
-    let status = tokio::process::Command::new("xdg-open")
+    let status = tokio::process::Command::new(crate::desktop::OPENER)
         .arg(&shown)
         .status()
         .await?;
-    if !status.success() {
+    if crate::desktop::OPENER_EXIT_CODE_MEANS_SOMETHING && !status.success() {
         return Err(DeviceError::Other(crate::players::xdg_open_error(
             name,
             status.code(),
