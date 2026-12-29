@@ -249,7 +249,15 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - **Windows port:** possible (gpui has a Windows backend; idevice talks to Apple Mobile Device Service on
   127.0.0.1:27015; libheif comes from vcpkg 1.23.x on MSVC) but shelved. Needed: platform module for the
   service check, tray-icon + toast notifications, single-instance over localhost, `CREATE_NO_WINDOW` for
-  ffmpeg, Windows-safe folder names, MSI via cargo-wix with an AppUserModelID shortcut.
+  ffmpeg, Windows-safe folder names, MSI via cargo-wix with an AppUserModelID shortcut. Plan and
+  checklist: GitHub issue #2.
+  - HEIC decoder option (2026-12-29, suggested on #2 by its maintainer): **heifer**, pure Rust
+    (`forbid(unsafe_code)`, MIT or Apache-2.0, HEVC decoder of its own). It would remove the MSVC libheif
+    build, the LGPL notes and the libheif security-update chore on Linux too. Against: first release
+    October 2026, one main maintainer, very frequent releases. Only with a side-by-side check against
+    libheif on real iPhone photos (pixels, ICC, EXIF, rotation, grids, 10-bit/HDR, edited and Live
+    stills, broken files), pinned exactly. Reminder of why: the system libheif 1.17.6 couldn't open
+    about a third of the photos that 1.23 reads.
 - **Wi-Fi (built and dropped, 2026-12-11):** a working version (iOS 27.2.1) was tested on the phone and
   removed, because the connection only lasts while the screen is on. What it took:
   - Allow it once by cable: set `EnableWifiConnections` (domain `com.apple.mobile.wireless_lockdown`, what
