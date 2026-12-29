@@ -256,9 +256,7 @@ pub async fn pair(udid: &str) -> Result<()> {
     let mut lockdown = LockdownClient::connect(&provider).await?;
 
     let host_id = uuid::Uuid::new_v4().to_string().to_uppercase();
-    let host_name = std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .map(|h| h.trim().to_owned())
-        .unwrap_or_else(|_| "Linux".to_owned());
+    let host_name = crate::platform::host_name();
     let record = lockdown
         .pair(host_id.clone(), buid, Some(&host_name))
         .await?;
