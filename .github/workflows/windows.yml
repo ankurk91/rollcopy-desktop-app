@@ -1,0 +1,88 @@
+name: Windows (proof of concept)
+
+# Windows port work (GitHub issue #2). Separate from ci.yml so the Linux
+# checks don't change. Runs on windows-* branches, or by hand.
+on:
+  push:
+    branches: ["windows-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  cli:
+    name: rollcopy-cli.exe (Windows, x86-64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (stable, with clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo registry and build output
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build the CLI
+        run: cargo build --release --locked -p rollcopy-cli
+
+      - name: Upload the CLI
+        uses: actions/upload-artifact@v7
+        with:
+          name: rollcopy-cli-windows-x86_64
+          path: target/release/rollcopy-cli.exe
+          if-no-files-found: error
+
+      # The headless crates; the app comes later.
+      - name: Run clippy on the headless crates (warnings are errors)
+        if: always()
+        run: >-
+          cargo clippy --locked --all-targets -p rollcopy-device -p rollcopy-library
+          -p rollcopy-convert -p rollcopy-queue -p rollcopy-cli -- -D warnings
+
+      - name: Run the headless crates' tests
+        if: always()
+        run: >-
+          cargo test --locked -p rollcopy-device -p rollcopy-library -p rollcopy-convert
+          -p rollcopy-queue -p rollcopy-cli
+
+  app:
+    name: rollcopy.exe (Windows, x86-64; expected to fail for now)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    # Lists what the app still needs on Windows; doesn't fail the run.
+    continue-on-error: true
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and build output
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build the app
+        run: cargo build --release --locked -p rollcopy-app
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v7
+        with:
+          name: rollcopy-app-windows-x86_64
+          path: target/release/rollcopy.exe
+          if-no-files-found: error
