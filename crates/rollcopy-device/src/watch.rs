@@ -4,7 +4,6 @@
 //! "one clear next step" for the user changes. It follows the first phone
 //! usbmuxd lists; v1 handles one phone at a time.
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use tokio::task::JoinHandle;
@@ -75,29 +74,20 @@ impl Phase {
     }
 }
 
-/// Whether the usbmuxd daemon is installed. Its socket only exists while an
-/// Apple device is plugged in, so the socket alone can't tell us this.
+/// Whether the phone service is installed: usbmuxd on Linux, Apple Mobile
+/// Device Service on Windows.
 ///
 /// Inside Flatpak the host's programs can't be seen, so it's assumed to be
 /// installed; the guide then says to plug in the phone, and mentions
 /// usbmuxd.
 pub fn usbmuxd_installed() -> bool {
-    if crate::mux::relayed() {
-        return true;
-    }
-    ["/usr/sbin/usbmuxd", "/usr/bin/usbmuxd", "/sbin/usbmuxd"]
-        .iter()
-        .any(|p| Path::new(p).exists())
+    crate::mux::relayed() || crate::platform::phone_service_installed()
 }
 
-/// Whether the kernel currently has an Apple (vendor 05ac) USB device.
+/// Whether the kernel currently has an Apple (vendor 05ac) USB device
+/// (Linux; always `false` elsewhere).
 pub fn apple_usb_present() -> bool {
-    let Ok(entries) = std::fs::read_dir("/sys/bus/usb/devices") else {
-        return false;
-    };
-    entries.flatten().any(|e| {
-        std::fs::read_to_string(e.path().join("idVendor")).is_ok_and(|v| v.trim() == "05ac")
-    })
+    crate::platform::apple_usb_present()
 }
 
 /// The phone currently being followed.

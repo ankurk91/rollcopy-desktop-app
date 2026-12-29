@@ -8,6 +8,8 @@ mod error;
 mod media;
 pub mod models;
 pub mod mux;
+mod platform;
+#[cfg(unix)]
 pub mod relay;
 mod session;
 mod watch;
