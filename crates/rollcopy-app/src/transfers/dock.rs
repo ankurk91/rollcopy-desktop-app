@@ -226,7 +226,7 @@ impl MainView {
                                 .icon(IconName::FolderOpen)
                                 .tooltip("Open the Save-to folder")
                                 .on_click(cx.listener(move |_, _, _, cx| {
-                                    spawn_xdg_open(dest.clone());
+                                    spawn_open(dest.clone());
                                     cx.stop_propagation();
                                 })),
                         )
