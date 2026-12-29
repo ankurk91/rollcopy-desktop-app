@@ -1,10 +1,14 @@
 //! Tray icon (PLAN §6) over StatusNotifierItem with `ksni`. gpui has no
 //! tray support, so this runs on the worker's tokio runtime and talks to the
-//! UI through channels.
+//! UI through channels. Windows has its own (`tray_windows.rs`); the types
+//! here are shared.
 
+#[cfg(unix)]
 use ksni::menu::{MenuItem, StandardItem};
+#[cfg(unix)]
 use ksni::{Icon, ToolTip, TrayMethods as _};
 
+#[cfg(unix)]
 use crate::icons;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -17,7 +21,7 @@ pub enum TrayStatus {
 }
 
 impl TrayStatus {
-    fn dot(self) -> Option<[u8; 3]> {
+    pub(crate) fn dot(self) -> Option<[u8; 3]> {
         match self {
             TrayStatus::Idle => None,
             TrayStatus::Connected => Some([34, 197, 94]),
@@ -51,6 +55,7 @@ pub enum TrayAction {
     Quit,
 }
 
+#[cfg(unix)]
 struct RollcopyTray {
     state: TrayState,
     /// Per status (idle, connected, copying, error): for a dark panel, then
@@ -59,6 +64,7 @@ struct RollcopyTray {
     actions: async_channel::Sender<TrayAction>,
 }
 
+#[cfg(unix)]
 fn to_ksni(icons: Vec<icons::Argb>) -> Vec<Icon> {
     icons
         .into_iter()
@@ -70,6 +76,7 @@ fn to_ksni(icons: Vec<icons::Argb>) -> Vec<Icon> {
         .collect()
 }
 
+#[cfg(unix)]
 impl RollcopyTray {
     fn send(&self, a: TrayAction) {
         let _ = self.actions.try_send(a);
@@ -89,6 +96,7 @@ impl RollcopyTray {
     }
 }
 
+#[cfg(unix)]
 impl ksni::Tray for RollcopyTray {
     fn id(&self) -> String {
         crate::APP_ID.into()
@@ -165,6 +173,7 @@ impl ksni::Tray for RollcopyTray {
 /// Starts the tray on the current tokio runtime and applies state updates
 /// until the UI goes away. Returns `false` (and does nothing) when no tray
 /// host is available; the UI then keeps the "still copying" prompt.
+#[cfg(unix)]
 pub async fn run(
     updates: async_channel::Receiver<TrayState>,
     actions: async_channel::Sender<TrayAction>,
