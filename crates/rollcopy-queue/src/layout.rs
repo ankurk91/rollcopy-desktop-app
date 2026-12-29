@@ -295,9 +295,16 @@ mod tests {
             .to_owned();
         std::fs::write(dir.path().join(&year), b"not a folder").unwrap();
         let started = std::time::Instant::now();
-        let err = resolve_dest(&s, &a, |_| false).unwrap_err();
+        let res = resolve_dest(&s, &a, |_| false);
         assert!(started.elapsed() < Duration::from_secs(1));
-        assert!(err.to_string().contains("can't use the folder"), "{err}");
+        if cfg!(windows) {
+            // Windows reports a path through a file as not found, so the
+            // name looks free; the copy then fails when it makes the folder.
+            assert!(matches!(res, Ok(Target::Free(_))));
+        } else {
+            let err = res.unwrap_err();
+            assert!(err.to_string().contains("can't use the folder"), "{err}");
+        }
         assert_eq!(find_copy(&s, &a), None);
     }
 
