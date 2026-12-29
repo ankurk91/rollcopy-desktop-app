@@ -1,6 +1,8 @@
 //! The bundled libheif (libheif-rs `embedded-libheif`: built from source and
 //! linked statically; it uses the system libde265) is the one in use.
 
+// libheif is Linux only for now (GitHub issue #2).
+#![cfg(unix)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use libheif_rs::{HeifContext, LibHeif};
