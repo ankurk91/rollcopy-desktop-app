@@ -175,7 +175,7 @@ fn main() {
     // Held until exit; the OS releases it even after a crash.
     let _instance = match instance::lock(&paths.state) {
         instance::Lock::Held => {
-            match instance::activate_running() {
+            match instance::activate_running(&paths.state) {
                 Ok(()) => applog!("Rollcopy is already running; showed its window."),
                 Err(e) => applog!("Rollcopy is already running (couldn't show it: {e})."),
             }
