@@ -1,0 +1,5 @@
+# Windows only: build the C runtime into the .exe, so it runs on a fresh
+# Windows without the Visual C++ Redistributable (VCRUNTIME140.dll).
+# Linux builds don't read this section.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
