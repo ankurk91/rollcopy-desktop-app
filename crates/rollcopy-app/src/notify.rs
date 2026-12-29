@@ -7,17 +7,26 @@
 //! soon as their sender disconnects (`_onNameVanished` in its
 //! notificationDaemon.js), so a connection per notification made popups
 //! vanish instantly: the sound played, nothing showed (found 2026-11-12).
+//!
+//! On Windows they're toasts. Until an installer registers Rollcopy's own
+//! AppUserModelID, they're sent under PowerShell's, so Windows names
+//! PowerShell as their sender.
 
+#[cfg(unix)]
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::OnceLock;
+#[cfg(unix)]
+use std::sync::{Arc, Mutex};
 
+#[cfg(unix)]
 use zbus::zvariant::Value as Variant;
 
 use crate::tray::TrayAction;
 use crate::worker::Event;
 
 /// How long popups stay up; Cinnamon's default is 4 s.
+#[cfg(unix)]
 const EXPIRE_MS: i32 = 10_000;
 
 /// What clicking a notification does.
@@ -61,6 +70,48 @@ pub fn start(events: async_channel::Sender<Event>) {
     if SENDER.set(tx).is_err() {
         return;
     }
+    #[cfg(unix)]
+    start_dbus(rx, events);
+    #[cfg(windows)]
+    start_toasts(rx, events);
+}
+
+/// Shows each note as a Windows toast, on a thread of its own.
+#[cfg(windows)]
+fn start_toasts(rx: async_channel::Receiver<Note>, events: async_channel::Sender<Event>) {
+    use tauri_winrt_notification::Toast;
+    let spawned = std::thread::Builder::new()
+        .name("notifications".into())
+        .spawn(move || {
+            while let Ok(note) = rx.recv_blocking() {
+                let events = events.clone();
+                let click = note.click;
+                let shown = Toast::new(Toast::POWERSHELL_APP_ID)
+                    .title(&note.summary)
+                    .text1(&note.body)
+                    .on_activated(move |_| {
+                        match &click {
+                            OnClick::ShowWindow => {
+                                let _ = events.send_blocking(Event::Tray(TrayAction::Show));
+                            }
+                            OnClick::OpenFolder(dir) => crate::desktop::open_folder(dir),
+                        }
+                        Ok(())
+                    })
+                    .show();
+                if let Err(e) = shown {
+                    crate::applog!("notification failed: {e}");
+                }
+            }
+        });
+    if let Err(e) = spawned {
+        crate::applog!("notifications unavailable: {e}");
+    }
+}
+
+/// Sends notes over one D-Bus connection kept for the app's lifetime.
+#[cfg(unix)]
+fn start_dbus(rx: async_channel::Receiver<Note>, events: async_channel::Sender<Event>) {
     tokio::spawn(async move {
         let conn = match zbus::Connection::session().await {
             Ok(c) => c,
@@ -103,9 +154,11 @@ pub fn start(events: async_channel::Sender<Event>) {
 }
 
 /// Recent notification ids and what a click on each does.
+#[cfg(unix)]
 type Clicks = Arc<Mutex<VecDeque<(String, OnClick)>>>;
 
 /// `org.freedesktop.Notifications.Notify`; returns the server's id.
+#[cfg(unix)]
 async fn send_direct(conn: &zbus::Connection, note: &Note) -> zbus::Result<u32> {
     let hints: HashMap<&str, Variant<'_>> =
         HashMap::from([("desktop-entry", Variant::from(crate::APP_ID))]);
@@ -139,6 +192,7 @@ async fn send_direct(conn: &zbus::Connection, note: &Note) -> zbus::Result<u32> 
 /// `org.freedesktop.portal.Notification.AddNotification` under our own
 /// `id`. The portal knows the app (and its icon) from the sandbox; a click
 /// comes back as `ActionInvoked` with the "default" action.
+#[cfg(unix)]
 async fn send_portal(conn: &zbus::Connection, id: &str, note: &Note) -> zbus::Result<()> {
     let notification: HashMap<&str, Variant<'_>> = HashMap::from([
         ("title", Variant::from(note.summary.as_str())),
@@ -158,6 +212,7 @@ async fn send_portal(conn: &zbus::Connection, id: &str, note: &Note) -> zbus::Re
 
 /// Acts on `ActionInvoked` for our notifications, from the notification
 /// service or, with `portal`, the notification portal.
+#[cfg(unix)]
 async fn listen_for_clicks(
     conn: zbus::Connection,
     clicks: Clicks,

@@ -42,6 +42,10 @@ resvg = "0.50.0"
 zbus = { version = "5.19", default-features = false, features = ["tokio"] }
 futures-lite = "2"
 
+# Windows notifications (toasts).
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.9"
+
 [dev-dependencies]
 tempfile = "3.27.0"
 
@@ -66,4 +70,3 @@ assets = [
     ["../../packaging/icons/io.github.ankurk91.rollcopy-desktop-app.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["../../README.md", "usr/share/doc/rollcopy/README.md", "644"],
 ]
-
