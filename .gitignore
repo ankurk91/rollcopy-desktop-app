@@ -18,6 +18,8 @@
 # Never commit media or databases from a phone
 *.heic
 *.HEIC
+# ...except this synthetic 64×48 test image
+!crates/rollcopy-convert/tests/data/red-blue.heic
 *.mov
 *.MOV
 *.sqlite

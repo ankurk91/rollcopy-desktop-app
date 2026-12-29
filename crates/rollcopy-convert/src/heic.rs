@@ -1,5 +1,5 @@
-//! HEIC → JPG (PLAN §7.2): decode with libheif (which applies the rotation
-//! and mirroring stored in the file), encode as JPEG, keep EXIF with the
+//! HEIC → JPG (PLAN §7.2): decode with libheif on Linux or heifer on
+//! Windows (both apply the rotation and mirroring stored in the file), encode as JPEG, keep EXIF with the
 //! orientation reset, and embed the colour profile so Display P3 photos
 //! don't look washed out.
 
@@ -24,16 +24,16 @@ pub struct JpegInfo {
     pub has_icc: bool,
 }
 
-// The decoder: libheif on Linux; on Windows none yet, until libheif
-// (MSVC build) or a pure-Rust decoder is chosen (GitHub issue #2).
+// The decoder: libheif on Linux, heifer (pure Rust) on Windows (GitHub
+// issue #2). Linux test builds compile heifer too, so its tests run here.
+#[cfg(any(not(unix), test))]
+mod heifer_decoder;
 #[cfg(unix)]
 mod libheif;
+#[cfg(not(unix))]
+pub(crate) use heifer_decoder::decode_heic;
 #[cfg(unix)]
 pub(crate) use libheif::decode_heic;
-#[cfg(not(unix))]
-mod unsupported;
-#[cfg(not(unix))]
-pub(crate) use unsupported::decode_heic;
 
 /// Writes RGB pixels as a JPEG at `dst` (overwritten), with an optional
 /// colour profile and EXIF, and syncs it to disk.
@@ -188,5 +188,45 @@ mod tests {
             assert_eq!(sw.max(sh), 16, "{w}");
             assert_eq!(image::open(&small).unwrap().width(), sw);
         }
+    }
+
+    /// heifer (the Windows decoder) against libheif on real photos, which
+    /// can't be in the repo. Run with a folder of `.heic` files:
+    /// `ROLLCOPY_HEIC_DIR=/path cargo test -p rollcopy-convert -- --ignored`.
+    /// Prints numbers only, never file names.
+    #[test]
+    #[ignore = "needs ROLLCOPY_HEIC_DIR with real HEIC photos"]
+    fn heifer_matches_libheif_on_real_photos() {
+        let dir = std::env::var_os("ROLLCOPY_HEIC_DIR").expect("ROLLCOPY_HEIC_DIR");
+        let mut n = 0;
+        let mut worst = f64::INFINITY;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if !path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("heic"))
+            {
+                continue;
+            }
+            let a = super::libheif::decode_heic(&path).unwrap();
+            let b = super::heifer_decoder::decode_heic(&path).unwrap();
+            assert_eq!((a.width, a.height), (b.width, b.height), "#{n}");
+            assert!(a.icc == b.icc, "#{n}: ICC differs");
+            assert!(a.exif == b.exif, "#{n}: EXIF differs");
+            let (pa, pb) = (a.rgb().unwrap(), b.rgb().unwrap());
+            let se: f64 = pa
+                .iter()
+                .zip(pb.iter())
+                .map(|(x, y)| f64::from(x.abs_diff(*y)).powi(2))
+                .sum();
+            let mse = se / pa.len() as f64;
+            let psnr = 10.0 * (255.0f64 * 255.0 / mse.max(1e-9)).log10();
+            worst = worst.min(psnr);
+            // Below this, something other than chroma upsampling differs.
+            assert!(psnr > 38.0, "#{n}: PSNR {psnr:.1} dB");
+            n += 1;
+        }
+        assert!(n > 0, "no .heic files");
+        eprintln!("{n} photos; worst PSNR {worst:.1} dB");
     }
 }
