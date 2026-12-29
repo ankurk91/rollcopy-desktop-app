@@ -6,6 +6,10 @@ mod config;
 mod desktop;
 mod events;
 mod filters;
+#[cfg(unix)]
+mod flatpak;
+#[cfg(not(unix))]
+#[path = "flatpak_none.rs"]
 mod flatpak;
 mod grid;
 mod guide;

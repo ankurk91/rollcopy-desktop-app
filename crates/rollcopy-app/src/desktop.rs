@@ -9,29 +9,43 @@ use std::path::Path;
 /// simply opened. Doesn't block.
 pub fn show_in_folder(file: &Path) {
     let file = file.to_path_buf();
-    std::thread::spawn(move || {
-        if crate::flatpak::active() {
-            // The sandbox can't reach the file manager directly; the
-            // portal opens the folder with the file selected.
-            if let Err(e) = portal_open_directory(&file) {
-                crate::applog!("show in folder: portal failed ({e}); opening the folder");
-                if let Some(dir) = file.parent() {
-                    let _ = std::process::Command::new("xdg-open").arg(dir).status();
-                }
+    std::thread::spawn(move || show_in_folder_now(&file));
+}
+
+/// Explorer with the file selected. Explorer reads its own command line,
+/// so the path is quoted by hand.
+#[cfg(windows)]
+fn show_in_folder_now(file: &Path) {
+    use std::os::windows::process::CommandExt;
+    let _ = std::process::Command::new("explorer")
+        .raw_arg(format!("/select,\"{}\"", file.display()))
+        .status();
+}
+
+#[cfg(unix)]
+fn show_in_folder_now(file: &Path) {
+    if crate::flatpak::active() {
+        // The sandbox can't reach the file manager directly; the
+        // portal opens the folder with the file selected.
+        if let Err(e) = portal_open_directory(file) {
+            crate::applog!("show in folder: portal failed ({e}); opening the folder");
+            if let Some(dir) = file.parent() {
+                let _ = std::process::Command::new("xdg-open").arg(dir).status();
             }
-            return;
         }
-        let selected = !file_manager_is_nemo() && show_items(&file);
-        if !selected && let Some(dir) = file.parent() {
-            let _ = std::process::Command::new("xdg-open").arg(dir).status();
-        }
-    });
+        return;
+    }
+    let selected = !file_manager_is_nemo() && show_items(file);
+    if !selected && let Some(dir) = file.parent() {
+        let _ = std::process::Command::new("xdg-open").arg(dir).status();
+    }
 }
 
 /// Asks the desktop portal to show `file` in its folder
 /// (`org.freedesktop.portal.OpenURI.OpenDirectory`). The file is passed as
 /// an open file descriptor, so the portal sees the host's real file, not
 /// the sandbox's view of it.
+#[cfg(unix)]
 fn portal_open_directory(file: &Path) -> Result<(), String> {
     use std::collections::HashMap;
     use zbus::zvariant::{Fd, Value};
@@ -59,6 +73,7 @@ fn portal_open_directory(file: &Path) -> Result<(), String> {
 }
 
 /// Whether the FileManager1 service belongs to Nemo (or nemo-desktop).
+#[cfg(unix)]
 fn file_manager_is_nemo() -> bool {
     let out = std::process::Command::new("dbus-send")
         .args([
@@ -87,10 +102,16 @@ fn file_manager_is_nemo() -> bool {
 pub fn open_folder(dir: &Path) {
     let dir = dir.to_path_buf();
     std::thread::spawn(move || {
-        let _ = std::process::Command::new("xdg-open").arg(dir).status();
+        let opener = if cfg!(windows) {
+            "explorer"
+        } else {
+            "xdg-open"
+        };
+        let _ = std::process::Command::new(opener).arg(dir).status();
     });
 }
 
+#[cfg(unix)]
 fn show_items(file: &Path) -> bool {
     let uri = file_uri(file);
     std::process::Command::new("dbus-send")
@@ -111,6 +132,7 @@ fn show_items(file: &Path) -> bool {
 /// `file://` URI for an absolute path, percent-encoding what URIs don't
 /// allow (spaces, `#`, `%`, non-ASCII…). Commas would end a dbus-send
 /// array item, so they're encoded too.
+#[cfg(unix)]
 pub(crate) fn file_uri(path: &Path) -> String {
     let mut out = String::from("file://");
     for b in path.to_string_lossy().bytes() {
@@ -125,6 +147,7 @@ pub(crate) fn file_uri(path: &Path) -> String {
 }
 
 #[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use super::file_uri;
     use std::path::Path;
