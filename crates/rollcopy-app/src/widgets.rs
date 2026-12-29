@@ -57,6 +57,19 @@ pub(crate) fn requested_decorations() -> Option<WindowDecorations> {
     }
 }
 
+/// The window background to ask for. Transparent on Linux, so the shadow
+/// around a self-drawn frame (GNOME on Wayland) can be see-through; the
+/// window's own content stays opaque. Opaque on Windows, where a
+/// transparent background also hides the native title bar's text and
+/// buttons.
+pub(crate) fn window_background() -> WindowBackgroundAppearance {
+    if cfg!(windows) {
+        WindowBackgroundAppearance::Opaque
+    } else {
+        WindowBackgroundAppearance::Transparent
+    }
+}
+
 /// The window frame when Rollcopy draws its own (GNOME on Wayland): a 1 px
 /// edge with resize handles, and no drawn shadow. A shadow needs a
 /// see-through margin around the window; with software rendering (virtual
