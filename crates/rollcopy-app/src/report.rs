@@ -190,9 +190,13 @@ mod tests {
     #[test]
     fn log_path_hides_the_user_name() {
         let log = Path::new("/home/someone/.local/state/rollcopy/rollcopy.log");
+        // `~` and the system's separator, then the rest as it was.
         assert_eq!(
             home_relative(log, Some(Path::new("/home/someone"))),
-            "~/.local/state/rollcopy/rollcopy.log"
+            format!(
+                "~{}.local/state/rollcopy/rollcopy.log",
+                std::path::MAIN_SEPARATOR
+            )
         );
         assert_eq!(
             home_relative(
