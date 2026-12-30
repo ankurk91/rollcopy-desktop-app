@@ -56,15 +56,31 @@ pub fn ffmpeg_available() -> bool {
 /// Rollcopy's own binary if there is one (the portable tarball and the
 /// FlatPark Flatpak bundle it), otherwise `name` from `PATH`.
 pub fn tool_path(name: &str) -> std::path::PathBuf {
+    let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let bundled = std::env::current_exe()
         .ok()
-        .and_then(|exe| Some(exe.parent()?.join(name)))
+        .and_then(|exe| Some(exe.parent()?.join(&file)))
         .filter(|p| p.is_file());
     bundled.unwrap_or_else(|| name.into())
 }
 
 fn tool(name: &str) -> Command {
-    Command::new(tool_path(name))
+    let mut cmd = Command::new(tool_path(name));
+    no_console_window(&mut cmd);
+    cmd
+}
+
+/// On Windows, a console program started from a window app opens a console
+/// window of its own unless told not to.
+pub fn no_console_window(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
 }
 
 fn tool_ok(name: &str) -> bool {

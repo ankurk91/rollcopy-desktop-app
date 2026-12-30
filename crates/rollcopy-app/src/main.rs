@@ -1,4 +1,7 @@
 //! Rollcopy desktop app (binary: `rollcopy`).
+// A window app on Windows: no console window behind it. Logs still go to
+// rollcopy.log.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod about;
 mod columns;
