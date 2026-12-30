@@ -757,6 +757,7 @@ impl Render for MainView {
                 .text_color(theme.foreground)
                 .child(toolbar)
                 .children(self.render_update_banner(cx))
+                .children(crate::about::render_ffmpeg_banner(cx))
                 .children(Prefs::get(cx).notice.clone().map(|n| {
                     div()
                         .w_full()

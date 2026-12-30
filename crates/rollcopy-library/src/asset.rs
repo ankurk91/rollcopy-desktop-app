@@ -207,6 +207,11 @@ pub fn set_mov_to_mp4(on: bool) {
     MOV_TO_MP4.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether `.MOV` videos are saved as MP4 (see [`set_mov_to_mp4`]).
+pub fn mov_to_mp4() -> bool {
+    MOV_TO_MP4.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Asset {
     pub fn save_plan(&self) -> SavePlan {
         let source = self
@@ -219,7 +224,7 @@ impl Asset {
             .unwrap_or_default();
         let to_ext = match from_ext.as_str() {
             "HEIC" | "HEIF" => "JPG".to_owned(),
-            "MOV" if MOV_TO_MP4.load(std::sync::atomic::Ordering::Relaxed) => "MP4".to_owned(),
+            "MOV" if mov_to_mp4() => "MP4".to_owned(),
             "JPEG" => "JPG".to_owned(),
             other => other.to_owned(),
         };
