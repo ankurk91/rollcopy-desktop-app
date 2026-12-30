@@ -279,12 +279,16 @@ Windows 11 VM with USB passthrough.
   for good) and the Videos preference say how to get MP4s.
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
-- **Installer** (`packaging/windows/rollcopy.iss`, Inno Setup 6 from Chocolatey in CI): per user, no
-  admin prompt, `%LOCALAPPDATA%\Programs\Rollcopy`, Start Menu entry. It registers the toast sender
+- **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 from its
+  GitHub release, pinned by SHA-256, into a folder of its own): a 64-bit installer, per user, no
+  admin prompt, `%LOCALAPPDATA%\Programs\Rollcopy`, Start Menu entry. Setup and Uninstall check the
+  named mutex `ankurk91.Rollcopy` (`AppMutex`), which the app holds while it runs (`single-instance`
+  crate; `CreateMutexW` itself would need unsafe code), and ask the user to quit Rollcopy first: it
+  may sit in the tray, and it doesn't close during a copy. It registers the toast sender
   `ankurk91.Rollcopy` under `HKCU\Software\Classes\AppUserModelId` (name and icon) instead of putting an
   AppUserModelID on the shortcut: a shortcut id the process doesn't also claim splits a pinned taskbar
   button from the running window, and claiming it needs an unsafe Win32 call. The app uses that id
-  when the key exists, else PowerShell's (the zip). Not VM-tested yet.
+  when the key exists, else PowerShell's (the zip). VM-tested 2026-12-30.
 - **Releases** add `rollcopy-<version>-windows-x86_64.zip` and `…-setup.exe` (release.yml); a failed
   Windows build doesn't hold up the Linux packages. No code signing (no budget), so SmartScreen warns
   on first run.

@@ -51,6 +51,8 @@ tauri-winrt-notification = "0.9"
 tray-icon = { version = "0.29", default-features = false }
 # The taskbar's light/dark setting, for the tray icon's colour.
 windows-registry = "0.6"
+# A named mutex the installer checks (AppMutex) before replacing or removing Rollcopy.
+single-instance = "0.3.3"
 
 # rollcopy.exe's icon (build.rs; does nothing when building for Linux).
 [build-dependencies]

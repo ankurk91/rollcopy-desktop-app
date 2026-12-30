@@ -191,6 +191,9 @@ fn main() {
     };
     // Before anything opens the settings, the history or the cache.
     prefs::reset_if_asked(paths::app_dirs());
+    // Tells the installer Rollcopy is running; held until exit.
+    #[cfg(windows)]
+    let _app_mutex = instance::hold_app_mutex();
     // Before any phone access; held until exit.
     let _relay = flatpak::start_relay();
     let worker = worker::spawn(paths.clone());

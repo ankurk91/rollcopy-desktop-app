@@ -19,6 +19,25 @@ pub use dbus::{activate_running, serve};
 #[cfg(windows)]
 pub use local_port::{activate_running, serve};
 
+/// A named mutex held while Rollcopy runs, which the installer and the
+/// uninstaller look for (`AppMutex` in packaging/windows/rollcopy.iss): they
+/// ask the user to quit Rollcopy first, as a running exe can't be replaced
+/// or deleted, and it may be sitting in the tray. Same name in both places.
+#[cfg(windows)]
+pub const APP_MUTEX: &str = "ankurk91.Rollcopy";
+
+/// Takes [`APP_MUTEX`]; keep the result until exit.
+#[cfg(windows)]
+pub fn hold_app_mutex() -> Option<single_instance::SingleInstance> {
+    match single_instance::SingleInstance::new(APP_MUTEX) {
+        Ok(m) => Some(m),
+        Err(e) => {
+            crate::applog!("installer mutex unavailable: {e}");
+            None
+        }
+    }
+}
+
 pub enum Lock {
     /// This is the only instance; keep the file open until exit.
     Acquired(File),
