@@ -107,7 +107,25 @@ impl Asset {
     /// hostile database must not be able to use `..`, absolute paths or
     /// stray separators to write elsewhere.
     pub fn has_safe_names(&self) -> bool {
-        let plain = |c: &str| !c.is_empty() && c != "." && c != ".." && !c.contains(['\0', '\\']);
+        self.has_safe_names_for(cfg!(windows))
+    }
+
+    /// [`Asset::has_safe_names`] with Windows' rules or not, so either can
+    /// be tested anywhere. On Windows a part like `C:` makes `Path::join`
+    /// drop everything before it (a drive), and device names, `< > : " | ?
+    /// *` and trailing dots or spaces don't name a plain file either.
+    pub fn has_safe_names_for(&self, windows: bool) -> bool {
+        let plain = |c: &str| {
+            !c.is_empty()
+                && c != "."
+                && c != ".."
+                && !c.contains(['\0', '\\'])
+                && !(windows
+                    && (c.contains(['<', '>', ':', '"', '|', '?', '*'])
+                        || c.chars().any(char::is_control)
+                        || c.ends_with(['.', ' '])
+                        || is_windows_reserved(c)))
+        };
         plain(&self.filename)
             && !self.filename.contains('/')
             && self.directory.split('/').all(plain)
@@ -210,6 +228,21 @@ pub fn set_mov_to_mp4(on: bool) {
 /// Whether `.MOV` videos are saved as MP4 (see [`set_mov_to_mp4`]).
 pub fn mov_to_mp4() -> bool {
     MOV_TO_MP4.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Names Windows keeps for devices, with or without an extension.
+const WINDOWS_RESERVED: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// Whether Windows takes `name` for a device (`CON`, `nul.txt`, `LPT1 .x`):
+/// the part before the first dot, without trailing spaces, in any case.
+pub fn is_windows_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end();
+    WINDOWS_RESERVED
+        .iter()
+        .any(|r| r.eq_ignore_ascii_case(stem))
 }
 
 impl Asset {
@@ -342,5 +375,36 @@ mod tests {
                 "{dir} {file}"
             );
         }
+    }
+
+    #[test]
+    fn windows_names_that_leave_the_folder_or_name_a_device_are_unsafe() {
+        let safe = |dir: &str, file: &str, windows| {
+            Asset::new(dir, file, MediaKind::Photo).has_safe_names_for(windows)
+        };
+        assert!(safe("DCIM/100APPLE", "IMG_0001.HEIC", true));
+        assert!(safe(
+            "PhotoData/Mutations/DCIM/100APPLE",
+            "Adjustments.plist",
+            true
+        ));
+        assert!(safe("DCIM/100APPLE", "Console.JPG", true));
+        for (dir, file) in [
+            ("C:/Users/someone/Startup", "x.bat"),
+            ("C:", "x.bat"),
+            ("DCIM/100APPLE", "C:x.bat"),
+            ("DCIM/100APPLE", "IMG?.JPG"),
+            ("DCIM/100APPLE", "IMG_0001.JPG."),
+            ("DCIM/100APPLE ", "IMG_0001.JPG"),
+            ("DCIM/CON", "IMG_0001.JPG"),
+            ("DCIM/100APPLE", "nul.txt"),
+            ("DCIM/100APPLE", "LPT1 .JPG"),
+            ("DCIM/100APPLE", "IMG\u{1}.JPG"),
+        ] {
+            assert!(!safe(dir, file, true), "{dir} {file}");
+        }
+        // Linux keeps its rules: these are ordinary names there.
+        assert!(safe("C:", "x.bat", false));
+        assert!(safe("DCIM/CON", "nul.txt", false));
     }
 }

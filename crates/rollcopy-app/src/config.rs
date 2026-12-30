@@ -200,12 +200,6 @@ pub fn safe_folder_name(name: &str) -> String {
     safe_folder_name_for(name, cfg!(windows))
 }
 
-/// Names Windows keeps for devices, with or without an extension.
-const WINDOWS_RESERVED: [&str; 22] = [
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-];
-
 /// [`safe_folder_name`] with Windows' rules or not. Linux's rules must not
 /// change: the folder of copies made before would no longer be found.
 fn safe_folder_name_for(name: &str, windows: bool) -> String {
@@ -225,11 +219,7 @@ fn safe_folder_name_for(name: &str, windows: bool) -> String {
         s.truncate(s.trim_end_matches(['.', ' ']).len());
         // Reserved with any extension: mark the part before the first dot.
         let stem_end = s.find('.').unwrap_or(s.len());
-        let stem = s[..stem_end].trim_end();
-        if WINDOWS_RESERVED
-            .iter()
-            .any(|r| r.eq_ignore_ascii_case(stem))
-        {
+        if rollcopy_library::is_windows_reserved(&s[..stem_end]) {
             s.insert(stem_end, '_');
         }
     }

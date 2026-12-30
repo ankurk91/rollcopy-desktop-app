@@ -256,6 +256,7 @@ async fn cmd_library(udid: Option<String>, list: bool, dcim_only: bool) -> Resul
                 reason: "--dcim".into(),
             },
             phone_labels: Err("--dcim".into()),
+            unsafe_names: 0,
         }
     } else {
         rollcopy_library::load(&s, &cache_dir(s.udid())).await?

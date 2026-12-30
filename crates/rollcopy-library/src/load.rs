@@ -40,6 +40,9 @@ pub struct Library {
     /// The phone's search index: how many items got words from it, or why
     /// it wasn't used. Never stops the library from loading.
     pub phone_labels: Result<usize, String>,
+    /// Items left out because their names aren't safe as local paths
+    /// ([`Asset::has_safe_names`]).
+    pub unsafe_names: usize,
 }
 
 /// Copies `Photos.sqlite` and its `-wal` from the phone into `dest_dir`
@@ -320,7 +323,9 @@ pub async fn load(session: &Session, cache_dir: &Path) -> Result<Library, Device
     };
 
     // Names become local paths: drop anything that isn't a plain name.
+    let before = assets.len();
     assets.retain(Asset::has_safe_names);
+    let unsafe_names = before - assets.len();
     let dirs: BTreeSet<String> = assets.iter().map(|a| a.directory.clone()).collect();
     let edits = scan_edits(&mut fs, &dirs).await?;
     apply_edits(&mut assets, &edits);
@@ -329,6 +334,7 @@ pub async fn load(session: &Session, cache_dir: &Path) -> Result<Library, Device
         assets,
         source,
         phone_labels,
+        unsafe_names,
     })
 }
 
