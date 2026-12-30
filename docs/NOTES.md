@@ -201,7 +201,8 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 - System packages: see README (Building from source) and `packaging/linux/ci-deps.sh`; CI also installs
   ffmpeg so the video tests run.
-- `rust-version` is 1.92 (the `oo7` dependency needs it). Builds use current stable.
+- `rust-version` is 1.100, the oldest tested: gpui uses `drop_guard`, which Rust 1.98 still calls unstable
+  (checked 2026-12-30). Builds use current stable.
 - The bundled libheif's cmake build uses every codec it finds: CI installs only `libde265-dev`, but a
   machine with `libaom-dev`, `libdav1d-dev`, `libx265-dev`, … links those too. Release binaries built
   locally then need extra libraries the published ones don't; build packages in CI.

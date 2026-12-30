@@ -66,6 +66,12 @@ jobs:
       - name: Build the release binary
         run: cargo build --release --locked -p rollcopy-app
 
+      # The licences of the crates built in, for every package below.
+      - name: Write third-party notices
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          packaging/notices.sh x86_64-unknown-linux-gnu
+
       - name: Build the .deb package
         run: |
           cargo install cargo-deb --version 3.8.0 --locked
@@ -113,12 +119,18 @@ jobs:
       - name: Build the release binary
         run: cargo build --release --locked -p rollcopy-app
 
+      - name: Write third-party notices
+        shell: bash
+        run: |
+          cargo install cargo-about --version 0.9.3 --locked --features cli
+          packaging/notices.sh x86_64-pc-windows-msvc
+
       - name: Make the zip
         shell: pwsh
         run: |
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           New-Item -ItemType Directory -Force dist | Out-Null
-          Compress-Archive -Path target/release/rollcopy.exe, LICENSE -DestinationPath "dist/rollcopy-$version-windows-x86_64.zip"
+          Compress-Archive -Path target/release/rollcopy.exe, LICENSE, target/release/THIRD-PARTY-NOTICES.txt -DestinationPath "dist/rollcopy-$version-windows-x86_64.zip"
 
       # Inno Setup 7, pinned: the official installer from its GitHub release,
       # checked against this SHA-256, installed into a folder of our own (so

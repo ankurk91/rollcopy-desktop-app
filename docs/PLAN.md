@@ -19,7 +19,7 @@ not the app id. Licence: MIT.
 
 | In | Out |
 |---|---|
-| Ubuntu 24.04+ / Linux Mint 22+, X11 and Wayland, amd64; Windows 11 x64 (zip, needs Apple Devices; ffmpeg optional, user-installed; see NOTES.md) | macOS; a Windows installer and code signing (not yet) |
+| Ubuntu 24.04+ / Linux Mint 22+, X11 and Wayland, amd64; Windows 11 x64 (installer or zip, needs Apple Devices; ffmpeg optional, user-installed; see NOTES.md) | macOS; Windows code signing (not yet) |
 | iPhone / iPad over a USB cable | Wi-Fi (built and dropped: the phone disconnects when its screen turns off; NOTES.md), iCloud Photos download; Android phones (not planned, ever) |
 | Browse, search, preview, inspect, copy | Deleting from or writing to the phone (§2a, §12) |
 | HEIC → JPG, MOV → MP4 on copy; Live Photos as stills (motion optional) | Editing photos, music, importing into the phone |
@@ -308,6 +308,7 @@ crates/rollcopy-cli       headless CLI (`info`, `ls`) for the crates above
 packaging/icons           app and tray icons (SVG; rollcopy.ico for Windows)
 packaging/linux           .desktop, metainfo, install-local.sh, AppImage/portable build scripts, CI packages
 packaging/windows         Inno Setup installer script
+packaging/notices.sh      third-party notices for the packages (cargo-about; about.toml, about.hbs)
 ```
 
 - **CI** (pushes to main and PRs; every cargo command uses `--locked`): `ci-linux.yml` on `ubuntu-24.04` runs
@@ -320,11 +321,14 @@ packaging/windows         Inno Setup installer script
   attests provenance and creates one **draft**, published by hand. Run it by hand (no tag) to only build:
   that's how to get a Windows installer to try before a release. A failed Windows build
   doesn't hold up the Linux packages. Targets Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on
-  usbmuxd and ffmpeg; the AppImage and tarball need them on the host.
+  usbmuxd and ffmpeg; the AppImage and tarball need them on the host. Every package carries
+  `THIRD-PARTY-NOTICES.txt`, the licences of the crates built in for that target (`packaging/notices.sh`,
+  cargo-about 0.9.3; all permissive). It covers Rust crates only, not the ffmpeg and system libraries
+  the tarball bundles.
 - **Flatpak:** runs sandboxed with a usbmuxd relay (FLATPAK.md). Flathub declined it (needs host usbmuxd);
   FlatPark builds it from each published release's tarball.
 - **Dependencies:** Actions on major-version tags; updated by hand and tested locally before releases.
-  Dependabot opens security fixes only (no version updates). `rust-version` 1.92 (minimum, for `oo7`); builds use current stable.
+  Dependabot opens security fixes only (no version updates). `rust-version` 1.100 (oldest tested; gpui needs newer than 1.98); builds use current stable.
 - **Listings:** FlatPark, AlternativeTo.
 
 ## 11. Risks and open questions

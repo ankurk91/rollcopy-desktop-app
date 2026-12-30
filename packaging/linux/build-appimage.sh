@@ -22,7 +22,13 @@ mkdir -p "$OUT"
 source "$ROOT/packaging/linux/linuxdeploy.sh"
 
 rm -rf "${APPDIR:?}"
-mkdir -p "$APPDIR/usr/share/metainfo"
+mkdir -p "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/doc/rollcopy"
+# Written by packaging/notices.sh (release.yml runs it first).
+if [[ -f "$ROOT/target/release/THIRD-PARTY-NOTICES.txt" ]]; then
+    cp "$ROOT/target/release/THIRD-PARTY-NOTICES.txt" "$APPDIR/usr/share/doc/rollcopy/"
+else
+    echo "warning: no target/release/THIRD-PARTY-NOTICES.txt; run packaging/notices.sh" >&2
+fi
 # appimagetool looks for the older .appdata.xml name.
 cp "$ROOT/packaging/linux/$ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$ID.appdata.xml"
 export LINUXDEPLOY_OUTPUT_VERSION="$VERSION"

@@ -230,6 +230,7 @@ Then, with Rust stable from [rustup](https://rustup.rs):
 cargo run -p rollcopy-app                      # run the app
 cargo test --workspace                        # tests
 cargo clippy --workspace --all-targets        # lints
+packaging/notices.sh                          # third-party notices (needs cargo-about 0.9.3)
 cargo deb -p rollcopy-app                      # .deb (needs cargo-deb 3.8)
 packaging/linux/build-appimage.sh             # AppImage
 ```
