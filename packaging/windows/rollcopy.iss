@@ -1,4 +1,4 @@
-; Rollcopy installer for Windows (Inno Setup 6).
+; Rollcopy installer for Windows (Inno Setup 7; release.yml pins the version).
 ;
 ;   iscc /DAppVersion=0.12.0 packaging\windows\rollcopy.iss
 ;
@@ -31,6 +31,9 @@ PrivilegesRequired=lowest
 DefaultDirName={autopf}\Rollcopy
 DisableProgramGroupPage=yes
 DisableDirPage=yes
+; A 64-bit installer (Inno Setup 7 builds 32-bit ones unless told), which
+; also makes x64compatible the default for the two Architectures directives.
+SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -38,7 +41,10 @@ WizardStyle=modern
 SetupIconFile=..\icons\rollcopy.ico
 UninstallDisplayIcon={app}\rollcopy.exe
 UninstallDisplayName=Rollcopy
-; Rollcopy keeps running in the tray: ask Windows to close it before replacing it.
+; Rollcopy holds this mutex while it runs (instance.rs, APP_MUTEX): Setup and
+; Uninstall ask the user to quit it first, since it may be in the tray and
+; doesn't close during a copy. Same name in both places.
+AppMutex=ankurk91.Rollcopy
 CloseApplications=yes
 RestartApplications=no
 Compression=lzma2/max
