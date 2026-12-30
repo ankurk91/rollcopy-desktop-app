@@ -189,6 +189,8 @@ fn main() {
         instance::Lock::Acquired(f) => Some(f),
         instance::Lock::Unavailable => None,
     };
+    // Before anything opens the settings, the history or the cache.
+    prefs::reset_if_asked(paths::app_dirs());
     // Before any phone access; held until exit.
     let _relay = flatpak::start_relay();
     let worker = worker::spawn(paths.clone());

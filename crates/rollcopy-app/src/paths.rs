@@ -26,6 +26,11 @@ impl AppDirs {
         self.state.join("history.sqlite")
     }
 
+    /// Present while a reset is waiting for the next start.
+    pub fn reset_marker(&self) -> PathBuf {
+        self.state.join("reset-pending")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.state.join("rollcopy.log")
     }
