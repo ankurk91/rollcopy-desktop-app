@@ -240,8 +240,8 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 ## Windows port (in progress, branch `windows-poc`)
 
-Plan and checklist: GitHub issue #2. Checked and built by `.github/workflows/windows.yml` on pushes to
-main and PRs, like `ci.yml` (no local Windows toolchain: `ring` needs MSVC's tools); tested in a
+Plan and checklist: GitHub issue #2. Checked by `.github/workflows/ci-windows.yml` on pushes to main and
+PRs, like `ci-linux.yml`; zip and installer built by `release.yml` (no local Windows toolchain: `ring` needs MSVC's tools); tested in a
 Windows 11 VM with USB passthrough.
 
 - **Phone access needs Apple Devices** (Microsoft Store) or iTunes: it installs Apple Mobile Device

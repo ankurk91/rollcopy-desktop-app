@@ -28,8 +28,9 @@ jobs:
   # Compiles ~860 third-party crates (their build scripts run here), so it
   # has a read-only token, keeps no credentials and uses no shared cache.
   # Tests aren't re-run: CI already gates every commit on main.
-  build:
-    name: Build .deb, AppImage and tarball (Ubuntu 24.04, amd64)
+  build-linux:
+    name: Build Linux packages (.deb, AppImage, tarball; Ubuntu 24.04, amd64)
+    # Not ubuntu-latest: the packages must run on Ubuntu 24.04 (glibc 2.39).
     runs-on: ubuntu-24.04
     # A cold release build and packaging take ~30 min; fail stuck runs early.
     timeout-minutes: 75
@@ -87,16 +88,18 @@ jobs:
       - name: Upload packages as a workflow artifact
         uses: actions/upload-artifact@v7
         with:
-          name: rollcopy-packages
+          name: rollcopy-linux
           path: dist/*
           if-no-files-found: error
+          retention-days: 7
 
-  # rollcopy.exe in a zip. Users install ffmpeg themselves on Windows, and
-  # Apple Devices for the phone service. A failure here doesn't stop the
-  # Linux release.
-  windows:
-    name: Build the Windows zip and installer (x86-64)
-    runs-on: windows-latest
+  # rollcopy.exe in a zip and in an installer. Users install ffmpeg
+  # themselves on Windows, and Apple Devices for the phone service. A
+  # failure here doesn't stop the Linux release.
+  build-windows:
+    name: Build Windows packages (zip, installer; Windows Server 2025, x64)
+    # GitHub has no x64 Windows 11 runner; Server 2025 shares its 24H2 base.
+    runs-on: windows-2025
     timeout-minutes: 75
     steps:
       - name: Check out the code
@@ -135,14 +138,15 @@ jobs:
             dist/*.zip
             dist/*-setup.exe
           if-no-files-found: error
+          retention-days: 7
 
   # Only downloads the finished packages; nothing is compiled or run here.
   publish:
     name: Attest and create a draft release
-    needs: [build, windows]
+    needs: [build-linux, build-windows]
     # Linux packages alone are enough; the Windows files are added when they built.
-    if: github.ref_type == 'tag' && !cancelled() && needs.build.result == 'success'
-    runs-on: ubuntu-24.04
+    if: github.ref_type == 'tag' && !cancelled() && needs.build-linux.result == 'success'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write # the draft release
@@ -152,11 +156,11 @@ jobs:
       - name: Download the packages
         uses: actions/download-artifact@v8
         with:
-          name: rollcopy-packages
+          name: rollcopy-linux
           path: dist
 
       - name: Download the Windows zip and installer
-        if: needs.windows.result == 'success'
+        if: needs.build-windows.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: rollcopy-windows
@@ -178,7 +182,7 @@ jobs:
             dist/*.tar.gz
 
       - name: Attest the Windows zip and installer
-        if: needs.windows.result == 'success'
+        if: needs.build-windows.result == 'success'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
