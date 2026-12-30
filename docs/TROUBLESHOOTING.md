@@ -32,6 +32,14 @@ the phone, so none of these can harm what's on it.
   the phone. Restarting the PC also helps after installing it.
 - **Videos are copied as MOV, not MP4:** ffmpeg isn't installed. Run
   `winget install -e --id Gyan.FFmpeg`, then restart Rollcopy.
+- **Videos don't play, or play without a picture:** iPhone videos are HEVC, which Windows plays only
+  with *HEVC Video Extensions* from the Microsoft Store. Install that, or VLC
+  (`winget install -e --id VideoLAN.VLC`). Rollcopy says so when you *Open* a video and neither is
+  there. For files that play anywhere, choose *Preferences → Conversion → Videos → H.264 (slower)*.
+  The copied files are fine.
+- **"Copies go to a folder in OneDrive":** with OneDrive folder backup on, Pictures is inside OneDrive,
+  so every copy is uploaded too and uses OneDrive storage. Click **Choose another folder**, or close the
+  notice to keep it.
 - **"Windows protected your PC" when starting it:** Rollcopy isn't code-signed. Click **More info**,
   then **Run anyway**.
 - **Notifications come from "Windows PowerShell":** expected with the zip; the installer gives them

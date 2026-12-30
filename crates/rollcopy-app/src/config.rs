@@ -195,6 +195,32 @@ pub fn default_base_folder() -> PathBuf {
         .join("Rollcopy")
 }
 
+/// Whether `folder` is inside OneDrive, which uploads everything put there
+/// (audit #9: with folder backup on, Pictures is in OneDrive). Windows only.
+pub fn in_onedrive(folder: &Path) -> bool {
+    static ROOTS: std::sync::OnceLock<Vec<PathBuf>> = std::sync::OnceLock::new();
+    let roots = ROOTS.get_or_init(|| {
+        if !cfg!(windows) {
+            return Vec::new();
+        }
+        ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+            .iter()
+            .filter_map(std::env::var_os)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .collect()
+    });
+    in_any(folder, roots)
+}
+
+/// Whether `folder` is one of `roots` or inside one, ignoring case as
+/// Windows does.
+fn in_any(folder: &Path, roots: &[PathBuf]) -> bool {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let folder = lower(folder);
+    roots.iter().any(|r| folder.starts_with(lower(r)))
+}
+
 /// A device name usable as a folder name on this system.
 pub fn safe_folder_name(name: &str) -> String {
     safe_folder_name_for(name, cfg!(windows))
@@ -263,6 +289,8 @@ pub struct UiState {
     pub welcomed: bool,
     /// The "ffmpeg isn't installed" banner was closed.
     pub ffmpeg_notice_closed: bool,
+    /// The "folder is in OneDrive" banner was closed.
+    pub onedrive_notice_closed: bool,
 }
 
 impl Default for UiState {
@@ -279,6 +307,7 @@ impl Default for UiState {
             last_update_check: None,
             welcomed: false,
             ffmpeg_notice_closed: false,
+            onedrive_notice_closed: false,
         }
     }
 }
@@ -353,6 +382,19 @@ pub fn save<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folders_in_onedrive() {
+        let roots = [PathBuf::from("C:/Users/Me/OneDrive")];
+        assert!(in_any(Path::new("C:/Users/Me/OneDrive"), &roots));
+        assert!(in_any(
+            Path::new("c:/users/me/onedrive/Pictures/Rollcopy"),
+            &roots
+        ));
+        assert!(!in_any(Path::new("C:/Users/Me/OneDrive2/Rollcopy"), &roots));
+        assert!(!in_any(Path::new("C:/Users/Me/Pictures/Rollcopy"), &roots));
+        assert!(!in_any(Path::new("C:/Users/Me/Pictures"), &[]));
+    }
 
     #[cfg(unix)]
     #[test]

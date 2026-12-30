@@ -289,6 +289,16 @@ Windows 11 VM with USB passthrough.
   `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup) rather than read from the phone and
   failing; a banner (closable for good) and the Videos preference give the platform's install command
   (`sudo apt install ffmpeg` on Linux, where only AppImage and source builds can lack it).
+- **HEVC on Windows** needs the Store's *HEVC Video Extensions* (paid; PC makers sometimes ship a free
+  `…Extensions` variant). *Open* on a video checks for either package under HKCU's AppModel
+  `Repository\Packages` key, and for a default player with its own decoders (VLC, mpv, PotPlayer,
+  MPC-HC/BE, from the `FileExts\.<ext>\UserChoice(Latest)` ProgId), and gives a hint when neither is
+  there, as Linux does for missing GStreamer codecs.
+- **OneDrive:** with folder backup on, Pictures (the default base folder) is in OneDrive. A banner
+  says so when the base folder is under `%OneDrive%`, `%OneDriveConsumer%` or `%OneDriveCommercial%`,
+  with *Choose another folder*; the default isn't changed behind the user's back.
+- **Tray colour** follows the taskbar setting, read every 3 s: Windows changes it without telling the
+  app. Commands are shown in Consolas: Windows has no `monospace` font alias.
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
 - **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 from its

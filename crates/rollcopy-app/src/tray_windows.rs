@@ -30,7 +30,13 @@ struct WinTray {
     /// then for a light one.
     icons: [[Option<Icon>; 4]; 2],
     shown: Option<TrayState>,
+    /// Whether the icon shown is the one for a light taskbar.
+    light: bool,
 }
+
+/// How often the taskbar's light or dark setting is read again: Windows
+/// changes it without telling the app (audit #21).
+pub const THEME_POLL: std::time::Duration = std::time::Duration::from_secs(3);
 
 thread_local! {
     static TRAY: RefCell<Option<WinTray>> = const { RefCell::new(None) };
@@ -128,6 +134,7 @@ pub fn start(events: async_channel::Sender<Event>) {
                     pause,
                     icons,
                     shown: None,
+                    light,
                 });
             });
             let _ = events.try_send(Event::TrayAvailable(true));
@@ -153,13 +160,14 @@ pub fn update(state: &TrayState) {
         let Some(tray) = t.as_mut() else {
             return;
         };
-        if tray.shown.as_ref() == Some(state) {
+        let light = taskbar_is_light().unwrap_or(state.light_panel);
+        if tray.shown.as_ref() == Some(state) && tray.light == light {
             return;
         }
-        let light = taskbar_is_light().unwrap_or(state.light_panel);
         let icon = tray.icons[usize::from(light)][status_index(state.status)].clone();
         if icon.is_some() {
             let _ = tray.icon.set_icon(icon);
+            tray.light = light;
         }
         let mut tip = format!("Rollcopy\n{}", state.detail);
         if tip.chars().count() > TOOLTIP_MAX {
@@ -176,5 +184,28 @@ pub fn update(state: &TrayState) {
         // Resume must always work, even if the queue went idle while paused.
         tray.pause.set_enabled(state.active || state.paused);
         tray.shown = Some(state.clone());
+    });
+}
+
+/// Swaps the icon if the taskbar turned light or dark since it was drawn.
+/// Main thread only; call every [`THEME_POLL`].
+pub fn follow_taskbar_theme() {
+    TRAY.with(|t| {
+        let mut t = t.borrow_mut();
+        let Some(tray) = t.as_mut() else {
+            return;
+        };
+        let Some(light) = taskbar_is_light() else {
+            return;
+        };
+        if light == tray.light {
+            return;
+        }
+        let status = tray.shown.as_ref().map_or(0, |s| status_index(s.status));
+        let icon = tray.icons[usize::from(light)][status].clone();
+        if icon.is_some() {
+            let _ = tray.icon.set_icon(icon);
+            tray.light = light;
+        }
     });
 }
