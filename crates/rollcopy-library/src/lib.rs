@@ -6,7 +6,7 @@ mod load;
 pub mod phone_search;
 pub mod photos_db;
 
-pub use asset::{Asset, MediaKind, SavePlan, kind_from_extension};
+pub use asset::{Asset, MediaKind, SavePlan, kind_from_extension, set_mov_to_mp4};
 pub use load::{
     Library, Source, apply_edits, fetch_photos_db, load, remove_photos_db, scan_dcim, scan_edits,
 };
