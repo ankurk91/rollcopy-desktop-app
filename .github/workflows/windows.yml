@@ -1,47 +1,25 @@
-name: Windows
+name: CI (Windows)
 
-# Windows port (GitHub issue #2). Separate from ci.yml so the Linux checks
-# don't change. Runs on windows-* branches, or by hand. Releases build the
-# Windows zip in release.yml.
+# The Windows counterpart of ci.yml, on the same events. Formatting is
+# checked there only. Releases build Windows in release.yml.
 on:
   push:
-    branches: ["windows-*"]
-  workflow_dispatch:
+    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: ci-windows-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  headless:
-    name: Headless crates' tests (Windows)
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - name: Check out the code
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo registry and build output
-        uses: Swatinem/rust-cache@v2
-
-      - name: Run the headless crates' tests
-        run: >-
-          cargo test --locked -p rollcopy-device -p rollcopy-library -p rollcopy-convert
-          -p rollcopy-queue -p rollcopy-cli
-
-  app:
-    name: rollcopy.exe (Windows, x86-64)
+  check:
+    name: clippy, test, installer (Windows, x86-64)
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -58,15 +36,14 @@ jobs:
       - name: Cache Cargo registry and build output
         uses: Swatinem/rust-cache@v2
 
+      - name: Run clippy (warnings are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Run tests
+        run: cargo test --workspace --locked
+
       - name: Build the app
         run: cargo build --release --locked -p rollcopy-app
-
-      - name: Upload the app
-        uses: actions/upload-artifact@v7
-        with:
-          name: rollcopy-app-windows-x86_64
-          path: target/release/rollcopy.exe
-          if-no-files-found: error
 
       # Inno Setup from Chocolatey: the runner image's copy may be too old
       # for the script (x64compatible needs 6.3+).
@@ -78,17 +55,11 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$version" packaging\windows\rollcopy.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # For trying a change on Windows before it's released.
       - name: Upload the installer
         uses: actions/upload-artifact@v7
         with:
           name: rollcopy-setup-windows-x86_64
           path: dist/*-setup.exe
           if-no-files-found: error
-
-      - name: Run clippy on the whole workspace (warnings are errors)
-        if: always()
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
-
-      - name: Run the app's tests
-        if: always()
-        run: cargo test --locked -p rollcopy-app
+          retention-days: 14

@@ -310,11 +310,13 @@ packaging/linux           .desktop, metainfo, install-local.sh, AppImage/portabl
 packaging/windows         Inno Setup installer script
 ```
 
-- **CI** (`ci.yml`, pushes to main and PRs, `ubuntu-24.04`): fmt, clippy `-D warnings`, tests (with ffmpeg),
-  `.desktop` and AppStream validation. Every cargo command uses `--locked`.
-- **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): build job (read-only token, no
-  cache) makes the `.deb`, AppImage and portable tarball with SHA256SUMS; publish job attests provenance and
-  creates a **draft**, published by hand. Targets Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on
+- **CI** (pushes to main and PRs; every cargo command uses `--locked`): `ci.yml` on `ubuntu-24.04` runs fmt,
+  clippy `-D warnings`, tests (with ffmpeg), `.desktop` and AppStream validation; `windows.yml` on
+  `windows-latest` runs clippy and tests and builds the installer (kept 14 days, for trying changes).
+- **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): build jobs (read-only token, no
+  cache) make the `.deb`, AppImage and portable tarball, and the Windows zip and installer; publish job writes
+  SHA256SUMS, attests provenance and creates one **draft**, published by hand. A failed Windows build
+  doesn't hold up the Linux packages. Targets Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on
   usbmuxd and ffmpeg; the AppImage and tarball need them on the host.
 - **Flatpak:** runs sandboxed with a usbmuxd relay (FLATPAK.md). Flathub declined it (needs host usbmuxd);
   FlatPark builds it from each published release's tarball.
