@@ -299,6 +299,9 @@ impl MainView {
     /// Runs after every worker event: tray state, finished-batch handling.
     pub(crate) fn after_event(&mut self, window: &Window, cx: &App) {
         self.sync_tray(cx);
+        // No sleep while copies run; paused (phone gone, disk full, or by
+        // hand) or finished lets the computer sleep again.
+        crate::awake::set(self.unfinished_transfers() > 0 && self.transfers.paused.is_none());
         // Pause/resume (from the tray, the window, or a disconnect) notifies
         // when Rollcopy isn't in front.
         if self.transfers.paused != self.notified_pause {
