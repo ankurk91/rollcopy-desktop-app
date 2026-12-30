@@ -4,8 +4,8 @@
 
 # Rollcopy: copy iPhone photos and videos to Linux and Windows
 
-[![CI (Linux)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci.yml)
-[![CI (Windows)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/windows.yml)
+[![CI (Linux)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci-linux.yml/badge.svg?branch=main)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci-linux.yml)
+[![CI (Windows)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci-windows.yml/badge.svg?branch=main)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci-windows.yml)
 [![Latest release](https://img.shields.io/github/v/release/ankurk91/rollcopy-desktop-app)](https://github.com/ankurk91/rollcopy-desktop-app/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/ankurk91/rollcopy-desktop-app/total?cacheSeconds=3600)](https://somsubhra.github.io/github-release-stats/?username=ankurk91&repository=rollcopy-desktop-app&page=1&per_page=30)
 [![Licence: MIT](https://img.shields.io/github/license/ankurk91/rollcopy-desktop-app)](LICENSE)
@@ -238,7 +238,7 @@ packaging/linux/build-appimage.sh             # AppImage
 [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (*Desktop
 development with C++*), then `cargo build --release -p rollcopy-app`. HEIC decoding there uses the
 pure-Rust [heifer](https://crates.io/crates/heifer) crate, so libheif and libde265 aren't needed.
-The [Windows workflow](.github/workflows/windows.yml) builds and tests it the same way.
+The [Windows CI](.github/workflows/ci-windows.yml) checks and tests it the same way.
 
 The workspace is split into headless crates (device access, Photos library, conversion, copy queue)
 and the gpui app. [docs/PLAN.md](docs/PLAN.md) has the design, decisions and what was learned about iOS along

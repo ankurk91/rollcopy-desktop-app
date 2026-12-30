@@ -310,12 +310,14 @@ packaging/linux           .desktop, metainfo, install-local.sh, AppImage/portabl
 packaging/windows         Inno Setup installer script
 ```
 
-- **CI** (pushes to main and PRs; every cargo command uses `--locked`): `ci.yml` on `ubuntu-24.04` runs fmt,
-  clippy `-D warnings`, tests (with ffmpeg), `.desktop` and AppStream validation; `windows.yml` on
-  `windows-latest` runs clippy and tests and builds the installer (kept 14 days, for trying changes).
-- **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): build jobs (read-only token, no
-  cache) make the `.deb`, AppImage and portable tarball, and the Windows zip and installer; publish job writes
-  SHA256SUMS, attests provenance and creates one **draft**, published by hand. A failed Windows build
+- **CI** (pushes to main and PRs; every cargo command uses `--locked`): `ci-linux.yml` on `ubuntu-24.04` runs
+  fmt, clippy `-D warnings`, tests (with ffmpeg), `.desktop` and AppStream validation; `ci-windows.yml`
+  on `windows-2025` (no x64 Windows 11 runner exists) runs clippy and tests.
+- **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): `build-linux` (`ubuntu-24.04`, for
+  the glibc 2.39 baseline) makes the `.deb`, AppImage and portable tarball, `build-windows` the zip and
+  installer (read-only token, no cache, artifacts kept 7 days); `publish` (`ubuntu-latest`) writes SHA256SUMS,
+  attests provenance and creates one **draft**, published by hand. Run it by hand (no tag) to only build:
+  that's how to get a Windows installer to try before a release. A failed Windows build
   doesn't hold up the Linux packages. Targets Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on
   usbmuxd and ffmpeg; the AppImage and tarball need them on the host.
 - **Flatpak:** runs sandboxed with a usbmuxd relay (FLATPAK.md). Flathub declined it (needs host usbmuxd);
