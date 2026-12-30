@@ -91,11 +91,45 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  # rollcopy.exe in a zip. Users install ffmpeg themselves on Windows, and
+  # Apple Devices for the phone service. A failure here doesn't stop the
+  # Linux release.
+  windows:
+    name: Build the Windows zip (x86-64)
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build the release binary
+        run: cargo build --release --locked -p rollcopy-app
+
+      - name: Make the zip
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path target/release/rollcopy.exe, LICENSE -DestinationPath "dist/rollcopy-$version-windows-x86_64.zip"
+
+      - name: Upload the zip as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: rollcopy-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
   # Only downloads the finished packages; nothing is compiled or run here.
   publish:
     name: Attest and create a draft release
-    needs: build
-    if: github.ref_type == 'tag'
+    needs: [build, windows]
+    # Linux packages alone are enough; the Windows zip is added when it built.
+    if: github.ref_type == 'tag' && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -109,6 +143,20 @@ jobs:
           name: rollcopy-packages
           path: dist
 
+      - name: Download the Windows zip
+        if: needs.windows.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: rollcopy-windows
+          path: dist
+
+      # Again, now with the Windows zip when there is one.
+      - name: Write SHA256 checksums
+        working-directory: dist
+        run: |
+          shopt -s nullglob
+          sha256sum -- *.deb *.AppImage *.tar.gz *.zip | tee SHA256SUMS
+
       - name: Attest build provenance (verify with `gh attestation verify`)
         uses: actions/attest-build-provenance@v4
         with:
@@ -116,6 +164,12 @@ jobs:
             dist/*.deb
             dist/*.AppImage
             dist/*.tar.gz
+
+      - name: Attest the Windows zip
+        if: needs.windows.result == 'success'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*.zip
 
       - name: Create a draft GitHub release
         uses: softprops/action-gh-release@v3
