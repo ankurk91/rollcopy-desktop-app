@@ -11,6 +11,16 @@ pub(crate) const OPENER: &str = if cfg!(windows) {
     "xdg-open"
 };
 
+/// `path` as [`OPENER`] needs it. Explorer misreads `/` (it opens an empty
+/// default folder), which Windows' file functions accept.
+pub(crate) fn opener_arg(path: &Path) -> std::ffi::OsString {
+    if cfg!(windows) {
+        path.to_string_lossy().replace('/', "\\").into()
+    } else {
+        path.as_os_str().to_owned()
+    }
+}
+
 /// Whether [`OPENER`]'s exit code tells success from failure. Explorer's
 /// doesn't: it often returns 1 after opening the file fine.
 pub(crate) const OPENER_EXIT_CODE_MEANS_SOMETHING: bool = !cfg!(windows);
@@ -31,7 +41,10 @@ pub fn show_in_folder(file: &Path) {
 fn show_in_folder_now(file: &Path) {
     use std::os::windows::process::CommandExt;
     let _ = std::process::Command::new("explorer")
-        .raw_arg(format!("/select,\"{}\"", file.display()))
+        .raw_arg(format!(
+            "/select,\"{}\"",
+            opener_arg(file).to_string_lossy()
+        ))
         .status();
 }
 
@@ -115,7 +128,9 @@ fn file_manager_is_nemo() -> bool {
 pub fn open_folder(dir: &Path) {
     let dir = dir.to_path_buf();
     std::thread::spawn(move || {
-        let _ = std::process::Command::new(OPENER).arg(dir).status();
+        let _ = std::process::Command::new(OPENER)
+            .arg(opener_arg(&dir))
+            .status();
     });
 }
 

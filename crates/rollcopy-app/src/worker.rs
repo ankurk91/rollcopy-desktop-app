@@ -203,7 +203,11 @@ impl CachePaths {
             (true, t) => format!("{}.e{}", a.filename, t.unwrap_or(0)),
             (false, _) => a.filename.clone(),
         };
-        self.open_dir().join(udid).join(&a.directory).join(name)
+        let mut dir = self.open_dir().join(udid);
+        // Part by part: the phone's `DCIM/100APPLE` kept its `/` on
+        // Windows, which Explorer misreads (it showed an empty folder).
+        dir.extend(a.directory.split('/').filter(|p| !p.is_empty()));
+        dir.join(name)
     }
 }
 
@@ -789,7 +793,7 @@ async fn open_file(
         dest
     };
     let status = tokio::process::Command::new(crate::desktop::OPENER)
-        .arg(&shown)
+        .arg(crate::desktop::opener_arg(&shown))
         .status()
         .await?;
     if crate::desktop::OPENER_EXIT_CODE_MEANS_SOMETHING && !status.success() {
@@ -853,6 +857,18 @@ mod tests {
             PathBuf::from("/c/open/u/DCIM/100APPLE/IMG_0001.HEIC")
         );
         assert_ne!(paths.open_for("u", &a), paths.open_for("u", &b));
+        // The phone's folder is split into parts, so no part keeps a `/`
+        // (Explorer misreads one on Windows).
+        let parts: Vec<_> = paths
+            .open_for("u", &a)
+            .iter()
+            .map(|c| c.to_string_lossy().into_owned())
+            .collect();
+        assert!(parts.contains(&"100APPLE".to_owned()), "{parts:?}");
+        assert!(
+            !parts.iter().any(|p| p.len() > 1 && p.contains('/')),
+            "{parts:?}"
+        );
 
         let mut edited = a.clone();
         edited.edited_render = Some(
