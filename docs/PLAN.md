@@ -305,7 +305,9 @@ crates/rollcopy-convert   HEIC→JPG, MOV→MP4, screen images
 crates/rollcopy-queue     copy jobs, conflicts, retry, history
 crates/rollcopy-app       gpui UI, tray, preferences (binary: rollcopy)
 crates/rollcopy-cli       headless CLI (`info`, `ls`) for the crates above
-packaging/                .desktop, metainfo, icons, install-local.sh, AppImage/portable build scripts
+packaging/icons           app and tray icons (SVG; rollcopy.ico for Windows)
+packaging/linux           .desktop, metainfo, install-local.sh, AppImage/portable build scripts, CI packages
+packaging/windows         Inno Setup installer script
 ```
 
 - **CI** (`ci.yml`, pushes to main and PRs, `ubuntu-24.04`): fmt, clippy `-D warnings`, tests (with ffmpeg),

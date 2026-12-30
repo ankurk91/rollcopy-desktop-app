@@ -23,8 +23,7 @@ and MOV to MP4 on the way.
 > **Status:** early (0.12.0).
 > - **Linux:** tested on Linux Mint 22 (Cinnamon, X11) with iOS 27, and on Ubuntu 26.04 (GNOME,
 >   Wayland) in a virtual machine.
-> - **Windows:** new, tested on Windows 11 in a virtual machine. No installer yet: a zip with
->   `rollcopy.exe`.
+> - **Windows:** new, tested on Windows 11 in a virtual machine.
 
 ## Features
 
@@ -153,20 +152,22 @@ tar -xzf rollcopy-0.12.0-x86_64.tar.gz
 **From source** for your user only (see [Building from source](#building-from-source)):
 
 ```sh
-packaging/install-local.sh              # builds and installs into ~/.local
-packaging/install-local.sh --uninstall
+packaging/linux/install-local.sh               # builds and installs into ~/.local
+packaging/linux/install-local.sh --uninstall
 ```
 
 ### Windows
 
-1. Download `rollcopy-<version>-windows-x86_64.zip` from
-   [Releases](https://github.com/ankurk91/rollcopy-desktop-app/releases) and extract it anywhere.
-2. Run `rollcopy.exe`. The app isn't code-signed, so the first time Windows shows *"Windows
-   protected your PC"*: click **More info**, then **Run anyway**.
+Download `rollcopy-<version>-windows-x86_64-setup.exe` from
+[Releases](https://github.com/ankurk91/rollcopy-desktop-app/releases) and run it. It installs for
+your user only (no administrator password) and adds Rollcopy to the Start Menu. Rollcopy isn't
+code-signed, so Windows first shows *"Windows protected your PC"*: click **More info**, then
+**Run anyway**. Remove it in *Settings → Apps*; your settings and copied files stay.
 
-There's no installer yet, so there's no Start Menu entry (pin the exe to the taskbar or Start
-instead), and notifications show *Windows PowerShell* as their sender. To remove Rollcopy, delete
-the exe and the folders listed in [Where Rollcopy keeps things](#where-rollcopy-keeps-things).
+Or, without installing, extract `rollcopy-<version>-windows-x86_64.zip` anywhere and run
+`rollcopy.exe`. Its notifications show *Windows PowerShell* as the sender, and there's no Start
+Menu entry. To remove it, delete the exe and the folders listed in
+[Where Rollcopy keeps things](#where-rollcopy-keeps-things).
 
 ## Using it
 
@@ -214,7 +215,7 @@ Rollcopy quits. Thumbnails stay until you reset; those of Hidden-album items are
 Ubuntu 24.04 packages (the same list CI uses):
 
 ```sh
-packaging/ci-deps.sh      # build-essential cmake clang libxkbcommon-dev libde265-dev …
+packaging/linux/ci-deps.sh      # build-essential cmake clang libxkbcommon-dev libde265-dev …
 ```
 
 Then, with Rust stable from [rustup](https://rustup.rs):
@@ -224,7 +225,7 @@ cargo run -p rollcopy-app                      # run the app
 cargo test --workspace                        # tests
 cargo clippy --workspace --all-targets        # lints
 cargo deb -p rollcopy-app                      # .deb (needs cargo-deb 3.8)
-packaging/build-appimage.sh                   # AppImage
+packaging/linux/build-appimage.sh             # AppImage
 ```
 
 **Windows:** install Rust with [rustup](https://rustup.rs) and the

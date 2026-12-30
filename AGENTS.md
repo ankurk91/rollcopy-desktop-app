@@ -16,7 +16,9 @@ crates/rollcopy-convert  HEIC→JPG (libheif), MOV→MP4 (ffmpeg), checks
 crates/rollcopy-queue    copy jobs, conflicts, retry, failure history
 crates/rollcopy-app      gpui UI, tray, preferences (binary: rollcopy)
 crates/rollcopy-cli      headless CLI for testing the crates above
-packaging/               .desktop file, icon, install script, AppImage/deb helpers
+packaging/icons          app and tray icons (SVG; rollcopy.ico for Windows)
+packaging/linux          .desktop, metainfo, install script, AppImage/portable/CI helpers
+packaging/windows        Inno Setup installer script
 ```
 
 ## Commands

@@ -143,7 +143,7 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - **Clickable notifications:** send a `default` action and listen for `ActionInvoked` on the same
   long-lived connection; keep a small id → action map. Simulated clicks:
   `dbus-send --type=signal /org/freedesktop/Notifications org.freedesktop.Notifications.ActionInvoked uint32:<id> string:default`.
-- **Old copy shadowing a new install:** `packaging/install-local.sh` puts a binary in `~/.local/bin` and a
+- **Old copy shadowing a new install:** `packaging/linux/install-local.sh` puts a binary in `~/.local/bin` and a
   menu entry in `~/.local/share/applications`, both ahead of the .deb's. Use `--uninstall`.
 
 ## Flatpak
@@ -199,7 +199,7 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 ## Build, CI and release
 
-- System packages: see README (Building from source) and `packaging/ci-deps.sh`; CI also installs
+- System packages: see README (Building from source) and `packaging/linux/ci-deps.sh`; CI also installs
   ffmpeg so the video tests run.
 - `rust-version` is 1.92 (the `oo7` dependency needs it). Builds use current stable.
 - The bundled libheif's cmake build uses every codec it finds: CI installs only `libde265-dev`, but a
@@ -270,14 +270,20 @@ toolchain: `ring` needs MSVC's tools); tested in a Windows 11 VM with USB passth
   showed an empty folder until the phone's `DCIM/100APPLE` was split into parts), free space with
   `fs4`, `windows_subsystem = "windows"` (no console window) and `CREATE_NO_WINDOW` for ffmpeg.
 - **ffmpeg on Windows is the user's to install** (`winget install -e --id Gyan.FFmpeg`; plain `winget install ffmpeg` finds nothing), not bundled. Without it,
-  videos are copied as `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup) and the log says
-  how to get MP4s.
+  videos are copied as `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup); a banner (closable
+  for good) and the Videos preference say how to get MP4s.
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
-- **Releases** add `rollcopy-<version>-windows-x86_64.zip` (release.yml); a failed Windows build
-  doesn't hold up the Linux packages. No code signing yet, so SmartScreen warns on first run.
-- **Not done yet:** an installer (Start Menu entry, Rollcopy's own toast sender), a title bar in
-  Rollcopy's theme, code signing.
+- **Installer** (`packaging/windows/rollcopy.iss`, Inno Setup 6 from Chocolatey in CI): per user, no
+  admin prompt, `%LOCALAPPDATA%\Programs\Rollcopy`, Start Menu entry. It registers the toast sender
+  `ankurk91.Rollcopy` under `HKCU\Software\Classes\AppUserModelId` (name and icon) instead of putting an
+  AppUserModelID on the shortcut: a shortcut id the process doesn't also claim splits a pinned taskbar
+  button from the running window, and claiming it needs an unsafe Win32 call. The app uses that id
+  when the key exists, else PowerShell's (the zip). Not VM-tested yet.
+- **Releases** add `rollcopy-<version>-windows-x86_64.zip` and `…-setup.exe` (release.yml); a failed
+  Windows build doesn't hold up the Linux packages. No code signing (no budget), so SmartScreen warns
+  on first run.
+- **Not done yet:** a title bar in Rollcopy's theme, code signing.
 
 ## Ideas checked and turned down
 
