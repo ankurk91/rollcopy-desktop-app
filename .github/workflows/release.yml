@@ -120,14 +120,30 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target/release/rollcopy.exe, LICENSE -DestinationPath "dist/rollcopy-$version-windows-x86_64.zip"
 
-      # Inno Setup from Chocolatey: the runner image's copy may be too old
-      # for the script (x64compatible needs 6.3+).
+      # Inno Setup 7, pinned: the official installer from its GitHub release,
+      # checked against this SHA-256, installed into a folder of our own (so
+      # ISCC.exe's path doesn't depend on the version or the runner image).
+      - name: Install Inno Setup
+        shell: pwsh
+        env:
+          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+          INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+        run: |
+          $installer = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $installer
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup installer checksum mismatch: $hash" }
+          $dir = "$env:RUNNER_TEMP\inno"
+          $p = Start-Process $installer -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed: $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\ISCC.exe")) { throw "ISCC.exe not found in $dir" }
+          "INNO_DIR=$dir" >> $env:GITHUB_ENV
+
       - name: Build the installer
         shell: pwsh
         run: |
-          choco install innosetup -y --no-progress
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$version" packaging\windows\rollcopy.iss
+          & "$env:INNO_DIR\ISCC.exe" /Q "/DAppVersion=$version" packaging\windows\rollcopy.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload the zip and installer as a workflow artifact
