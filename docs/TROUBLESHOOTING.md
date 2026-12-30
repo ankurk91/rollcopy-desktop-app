@@ -33,8 +33,8 @@ the phone, so none of these can harm what's on it.
   `winget install -e --id Gyan.FFmpeg`, then restart Rollcopy.
 - **"Windows protected your PC" when starting it:** Rollcopy isn't code-signed. Click **More info**,
   then **Run anyway**.
-- **Notifications come from "Windows PowerShell":** expected until Rollcopy has an installer; they
-  still work, and clicking one opens Rollcopy.
+- **Notifications come from "Windows PowerShell":** expected with the zip; the installer gives them
+  Rollcopy's name and icon. They work either way, and clicking one opens Rollcopy.
 
 ## Still stuck?
 
