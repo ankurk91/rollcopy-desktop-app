@@ -269,7 +269,7 @@ toolchain: `ring` needs MSVC's tools); tested in a Windows 11 VM with USB passth
   folders opened with Explorer (whose exit code means nothing, and which misreads `/` in a path: Open
   showed an empty folder until the phone's `DCIM/100APPLE` was split into parts), free space with
   `fs4`, `windows_subsystem = "windows"` (no console window) and `CREATE_NO_WINDOW` for ffmpeg.
-- **ffmpeg on Windows is the user's to install** (`winget install ffmpeg`), not bundled. Without it,
+- **ffmpeg on Windows is the user's to install** (`winget install -e --id Gyan.FFmpeg`; plain `winget install ffmpeg` finds nothing), not bundled. Without it,
   videos are copied as `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup) and the log says
   how to get MP4s.
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names

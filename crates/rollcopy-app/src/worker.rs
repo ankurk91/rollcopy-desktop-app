@@ -284,7 +284,7 @@ pub fn spawn(paths: CachePaths) -> Worker {
                     rollcopy_library::set_mov_to_mp4(false);
                     crate::applog!(
                         "ffmpeg not found: videos are copied as MOV. For MP4, install it \
-                         (winget install ffmpeg) and restart Rollcopy."
+                         (winget install -e --id Gyan.FFmpeg) and restart Rollcopy."
                     );
                 }
                 crate::notify::start(ev_tx.clone());
