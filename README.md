@@ -101,7 +101,12 @@ your browser, only when you click it.
 - 64-bit Windows 11 (Windows 10 isn't tested yet).
 - Apple's [**Apple Devices**](https://apps.microsoft.com/detail/9NP83LWLPZ9K) app from the Microsoft
   Store (or iTunes). Rollcopy talks to the phone through the Apple Mobile Device Service it installs;
-  without it, Windows only sees the iPhone as a camera.
+  without it, Windows only sees the iPhone as a camera. Or install it from a terminal:
+
+  ```powershell
+  winget install -e --id 9NP83LWLPZ9K --source msstore
+  ```
+
 - **ffmpeg** is optional. Without it, videos are copied as they are (`.MOV`); with it, they become
   `.MP4`. Install it from a terminal, then restart Rollcopy:
 

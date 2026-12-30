@@ -15,23 +15,57 @@ const INSTALL_USBMUXD: &str = "sudo apt install usbmuxd";
 /// Apple Devices in the Microsoft Store: it installs Apple Mobile Device
 /// Service, which Rollcopy talks to on Windows.
 const APPLE_DEVICES_STORE: &str = "ms-windows-store://pdp/?ProductId=9NP83LWLPZ9K";
+/// The same app through winget (checked on Windows 11).
+const INSTALL_APPLE_DEVICES: &str = "winget install -e --id 9NP83LWLPZ9K --source msstore";
 
 pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElement {
     match phase {
-        Phase::UsbmuxdMissing if cfg!(windows) => guide_with(
-            IconName::Smartphone,
-            "Install Apple Devices",
-            "Rollcopy talks to your iPhone through Apple's phone service, which comes with the \
-             Apple Devices app (or iTunes). Install it from the Microsoft Store, open it once, \
-             then plug your iPhone in.",
-            btn("open-store")
-                .small()
-                .outline()
-                .label("Open Microsoft Store")
-                .on_click(|_, _, cx| cx.open_url(APPLE_DEVICES_STORE))
-                .into_any_element(),
-            cx,
-        ),
+        Phase::UsbmuxdMissing if cfg!(windows) => {
+            let theme = cx.theme().clone();
+            guide_with(
+                IconName::Smartphone,
+                "Install Apple Devices",
+                "Rollcopy talks to your iPhone through Apple's phone service, which comes with \
+                 the Apple Devices app (or iTunes). Install it from the Microsoft Store, or run \
+                 this in Terminal, open it once, then plug your iPhone in.",
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .flex_wrap()
+                    .justify_center()
+                    .child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .rounded_md()
+                            .bg(theme.muted)
+                            .font_family("monospace")
+                            .text_sm()
+                            .child(INSTALL_APPLE_DEVICES),
+                    )
+                    .child(
+                        btn("copy-install")
+                            .small()
+                            .outline()
+                            .icon(IconName::Copy)
+                            .label("Copy")
+                            .on_click(|_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    INSTALL_APPLE_DEVICES.to_owned(),
+                                ))
+                            }),
+                    )
+                    .child(
+                        btn("open-store")
+                            .small()
+                            .outline()
+                            .label("Open Microsoft Store")
+                            .on_click(|_, _, cx| cx.open_url(APPLE_DEVICES_STORE)),
+                    )
+                    .into_any_element(),
+                cx,
+            )
+        }
         Phase::UsbmuxdMissing => {
             let theme = cx.theme().clone();
             guide_with(
