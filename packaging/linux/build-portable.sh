@@ -40,12 +40,6 @@ mkdir -p "$DIR/rollcopy"
 # linuxdeploy's AppImage extras aren't needed in a plain folder.
 rm -f "$DIR/rollcopy/AppRun" "$DIR/rollcopy/"*.desktop "$DIR/rollcopy/.DirIcon"
 cp "$ROOT/LICENSE" "$DIR/rollcopy/"
-# Written by packaging/notices.sh (release.yml runs it first).
-if [[ -f "$ROOT/target/release/THIRD-PARTY-NOTICES.txt" ]]; then
-    cp "$ROOT/target/release/THIRD-PARTY-NOTICES.txt" "$DIR/rollcopy/"
-else
-    echo "warning: no target/release/THIRD-PARTY-NOTICES.txt; run packaging/notices.sh" >&2
-fi
 
 TARBALL="$OUT/rollcopy-$VERSION-x86_64.tar.gz"
 # Fixed owner, order and times, so the same inputs give the same bytes.
