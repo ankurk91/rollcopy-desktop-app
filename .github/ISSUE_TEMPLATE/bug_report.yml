@@ -42,7 +42,7 @@ body:
   - type: input
     id: usbmuxd
     attributes:
-      label: usbmuxd version
+      label: Phone service (usbmuxd version, or Apple Mobile Device Service on Windows)
   - type: input
     id: ffmpeg
     attributes:

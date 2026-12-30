@@ -8,7 +8,7 @@ pub enum DeviceError {
     /// The usbmuxd socket isn't there or refuses connections. It only exists
     /// while an Apple device is plugged in (udev starts the daemon on demand),
     /// so this alone does not mean usbmuxd is missing.
-    #[error("usbmuxd is not reachable ({0})")]
+    #[error("the phone service is not reachable ({0})")]
     UsbmuxdUnavailable(String),
 
     /// The requested device is not (or no longer) listed by usbmuxd.
