@@ -658,23 +658,24 @@ async fn cancel_stops_a_running_conversion() {
     assert_eq!(walk(dest.path()), Vec::<PathBuf>::new());
 }
 
-/// ffmpeg processes whose command line mentions `dir`.
+/// ffmpeg processes whose command line mentions `dir`, on any system
+/// (Linux has `/proc`, Windows doesn't; there the program is `ffmpeg.exe`).
 fn ffmpeg_writing_to(dir: &Path) -> usize {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let needle = dir.to_string_lossy().into_owned();
-    std::fs::read_dir("/proc")
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| {
-            std::fs::read(e.path().join("cmdline")).is_ok_and(|c| {
-                // Arguments are NUL-separated; the first is the program.
-                let args: Vec<String> = c
-                    .split(|b| *b == 0)
-                    .map(|a| String::from_utf8_lossy(a).into_owned())
-                    .collect();
-                args.first().is_some_and(|p| p.ends_with("ffmpeg"))
-                    && args.iter().any(|a| a.contains(&needle))
-            })
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        ProcessRefreshKind::new().with_cmd(UpdateKind::Always),
+    );
+    sys.processes()
+        .values()
+        .filter(|p| {
+            let name = p.name().to_string_lossy();
+            (name == "ffmpeg" || name == "ffmpeg.exe")
+                && p.cmd()
+                    .iter()
+                    .any(|a| a.to_string_lossy().contains(&needle))
         })
         .count()
 }

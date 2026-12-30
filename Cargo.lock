@@ -6327,6 +6327,7 @@ dependencies = [
  "heifer",
  "image",
  "libheif-rs",
+ "sysinfo",
  "tempfile",
  "thiserror 2.0.21",
 ]
@@ -6368,6 +6369,7 @@ dependencies = [
  "rollcopy-library",
  "rusqlite",
  "rustix",
+ "sysinfo",
  "tempfile",
  "tokio",
 ]

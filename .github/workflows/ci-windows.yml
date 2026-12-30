@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # By hand, for a branch without a pull request.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -39,6 +41,26 @@ jobs:
 
       - name: Run clippy (warnings are errors)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # So the video tests run instead of skipping: killing ffmpeg and
+      # removing its half-written output is where Windows differs most.
+      # Gyan's full build, as `winget install Gyan.FFmpeg` gives users,
+      # pinned by version and SHA-256.
+      - name: Install ffmpeg
+        shell: pwsh
+        env:
+          FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.7z
+          FFMPEG_SHA256: 1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16
+        run: |
+          $archive = "$env:RUNNER_TEMP\ffmpeg.7z"
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:FFMPEG_SHA256) { throw "ffmpeg archive checksum mismatch: $hash" }
+          7z x $archive "-o$env:RUNNER_TEMP" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "couldn't unpack ffmpeg: $LASTEXITCODE" }
+          $bin = "$env:RUNNER_TEMP\ffmpeg-9.1-full_build\bin"
+          if (-not (Test-Path "$bin\ffmpeg.exe")) { throw "ffmpeg.exe not found in $bin" }
+          $bin >> $env:GITHUB_PATH
 
       - name: Run tests
         run: cargo test --workspace --locked

@@ -27,4 +27,6 @@ rustix = { version = "1", features = ["fs"] }
 fs4 = { version = "1.1", default-features = false }
 
 [dev-dependencies]
+# Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
+sysinfo = { version = "0.31", default-features = false, features = ["system"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }
