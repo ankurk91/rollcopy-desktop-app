@@ -1,5 +1,6 @@
 //! Adds the short git commit to the version shown in the About dialog
 //! (PLAN §8b) as `ROLLCOPY_GIT_HASH`, or "unknown" outside a git checkout.
+//! On Windows it also gives `rollcopy.exe` its icon and file details.
 
 use std::process::Command;
 
@@ -14,7 +15,28 @@ fn git(args: &[&str]) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-fn main() {
+fn main() -> std::io::Result<()> {
+    // The target's OS, not the host's: build.rs runs on the build machine.
+    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
+        windows_resources()?;
+    }
+    git_hash();
+    Ok(())
+}
+
+/// The exe's icon (Explorer, taskbar, Alt+Tab) and the name Windows shows
+/// in Properties and Task Manager.
+fn windows_resources() -> std::io::Result<()> {
+    let icon = "../../packaging/icons/rollcopy.ico";
+    println!("cargo:rerun-if-changed={icon}");
+    let mut res = winresource::WindowsResource::new();
+    res.set_icon(icon)
+        .set("FileDescription", "Rollcopy")
+        .set("ProductName", "Rollcopy");
+    res.compile()
+}
+
+fn git_hash() {
     let hash = git(&["rev-parse", "--short", "HEAD"]).unwrap_or_else(|| "unknown".to_owned());
     println!("cargo:rustc-env=ROLLCOPY_GIT_HASH={hash}");
     // Rebuild when the checked-out commit changes: HEAD, the branch it
