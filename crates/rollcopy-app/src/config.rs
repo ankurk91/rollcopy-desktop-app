@@ -195,18 +195,44 @@ pub fn default_base_folder() -> PathBuf {
         .join("Rollcopy")
 }
 
-/// A device name usable as a folder name.
+/// A device name usable as a folder name on this system.
 pub fn safe_folder_name(name: &str) -> String {
-    let s: String = name
+    safe_folder_name_for(name, cfg!(windows))
+}
+
+/// Names Windows keeps for devices, with or without an extension.
+const WINDOWS_RESERVED: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// [`safe_folder_name`] with Windows' rules or not. Linux's rules must not
+/// change: the folder of copies made before would no longer be found.
+fn safe_folder_name_for(name: &str, windows: bool) -> String {
+    let banned = |c: char| {
+        c == '/'
+            || c == '\\'
+            || c.is_control()
+            || (windows && matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*'))
+    };
+    let mut s: String = name
         .chars()
-        .map(|c| {
-            if c == '/' || c == '\\' || c.is_control() {
-                '_'
-            } else {
-                c
-            }
-        })
+        .map(|c| if banned(c) { '_' } else { c })
         .collect();
+    if windows {
+        // Windows drops trailing dots and spaces, so the folder would get
+        // another name than the one asked for.
+        s.truncate(s.trim_end_matches(['.', ' ']).len());
+        // Reserved with any extension: mark the part before the first dot.
+        let stem_end = s.find('.').unwrap_or(s.len());
+        let stem = s[..stem_end].trim_end();
+        if WINDOWS_RESERVED
+            .iter()
+            .any(|r| r.eq_ignore_ascii_case(stem))
+        {
+            s.insert(stem_end, '_');
+        }
+    }
     // "." or ".." would point at the base folder or its parent.
     if s.trim().is_empty() || s.trim().chars().all(|c| c == '.') {
         "iPhone".to_owned()
@@ -424,6 +450,25 @@ mod tests {
         assert_eq!(safe_folder_name(" "), "iPhone");
         assert_eq!(safe_folder_name(".."), "iPhone");
         assert_eq!(safe_folder_name("My\tiPhone\\x"), "My_iPhone_x");
+    }
+
+    #[test]
+    fn folder_names_follow_each_systems_rules() {
+        // Linux keeps what it always kept.
+        assert_eq!(safe_folder_name_for("My: iPhone?", false), "My: iPhone?");
+        assert_eq!(safe_folder_name_for("CON", false), "CON");
+        assert_eq!(safe_folder_name_for("Phone. ", false), "Phone. ");
+        // Windows.
+        let w = |n| safe_folder_name_for(n, true);
+        assert_eq!(w("My: iPhone?"), "My_ iPhone_");
+        assert_eq!(w(r#"a<b>c"d|e*f"#), "a_b_c_d_e_f");
+        assert_eq!(w("Phone. "), "Phone");
+        assert_eq!(w("con"), "con_");
+        assert_eq!(w("LPT1.txt"), "LPT1_.txt");
+        assert_eq!(w("Console"), "Console");
+        assert_eq!(w("My iPhone"), "My iPhone");
+        assert_eq!(w("..."), "iPhone");
+        assert_eq!(w(" . "), "iPhone");
     }
 
     #[test]
