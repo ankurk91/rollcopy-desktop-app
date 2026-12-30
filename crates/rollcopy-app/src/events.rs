@@ -77,6 +77,12 @@ impl MainView {
                     Ok(n) => crate::applog!("phone search index: words for {n} items"),
                     Err(why) => crate::applog!("phone search index not used: {why}"),
                 }
+                if library.unsafe_names > 0 {
+                    crate::applog!(
+                        "{} items left out: their folder or file names aren't safe here",
+                        library.unsafe_names
+                    );
+                }
                 dev_repeat(&mut library);
                 let tree = LibraryTree::build(&library.assets, self.config.library.show_hidden);
                 self.keep_album_selection(&tree);
