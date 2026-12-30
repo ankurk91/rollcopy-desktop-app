@@ -100,7 +100,9 @@ fn tool_version(cmd: &str, arg: &str, pick: impl Fn(&str) -> String) -> String {
     } else {
         cmd.into()
     };
-    std::process::Command::new(program)
+    let mut command = std::process::Command::new(program);
+    rollcopy_convert::no_console_window(&mut command);
+    command
         .arg(arg)
         .output()
         .ok()
