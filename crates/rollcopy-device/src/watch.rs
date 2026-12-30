@@ -84,6 +84,12 @@ pub fn usbmuxd_installed() -> bool {
     crate::mux::relayed() || crate::platform::phone_service_installed()
 }
 
+/// [`usbmuxd_installed`] without blocking the async runtime (the watcher
+/// asks on every poll while no phone is listed).
+async fn usbmuxd_installed_async() -> bool {
+    crate::mux::relayed() || crate::platform::phone_service_installed_async().await
+}
+
 /// Whether the kernel currently has an Apple (vendor 05ac) USB device
 /// (Linux; always `false` elsewhere).
 pub fn apple_usb_present() -> bool {
@@ -226,7 +232,7 @@ pub async fn watch(emit: impl FnMut(Phase)) {
 
         let Some(t) = tracked.as_mut() else {
             match listed {
-                Err(_) if !usbmuxd_installed() => out.send(Phase::UsbmuxdMissing),
+                Err(_) if !usbmuxd_installed_async().await => out.send(Phase::UsbmuxdMissing),
                 _ => {
                     if hint.is_none() && apple_usb_present() {
                         hint = Some(NoDeviceHint::AppleUsbNotListed);

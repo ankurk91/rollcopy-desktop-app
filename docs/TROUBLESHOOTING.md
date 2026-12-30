@@ -26,9 +26,10 @@ the phone, so none of these can harm what's on it.
 
 ### Windows
 
-- **"Install Apple Devices" / phone not detected:** Rollcopy needs Apple's Apple Devices app
-  (Microsoft Store, or `winget install -e --id 9NP83LWLPZ9K --source msstore`) or iTunes. If it's installed, check that *Apple Mobile Device Service* is running
-  in Services, then unplug and plug in the phone.
+- **"Install or open Apple Devices" / phone not detected:** Rollcopy needs Apple's Apple Devices
+  app (Microsoft Store, or `winget install -e --id 9NP83LWLPZ9K --source msstore`) or iTunes. If it's
+  installed, open it from the Start menu (that starts Apple's phone service), then unplug and plug in
+  the phone. Restarting the PC also helps after installing it.
 - **Videos are copied as MOV, not MP4:** ffmpeg isn't installed. Run
   `winget install -e --id Gyan.FFmpeg`, then restart Rollcopy.
 - **"Windows protected your PC" when starting it:** Rollcopy isn't code-signed. Click **More info**,

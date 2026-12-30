@@ -24,10 +24,11 @@ pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElem
             let theme = cx.theme().clone();
             guide_with(
                 IconName::Smartphone,
-                "Install Apple Devices",
+                "Install or open Apple Devices",
                 "Rollcopy talks to your iPhone through Apple's phone service, which comes with \
-                 the Apple Devices app (or iTunes). Install it from the Microsoft Store, or run \
-                 this in Terminal, open it once, then plug your iPhone in.",
+                 the Apple Devices app (or iTunes). If it's installed, open it from the Start \
+                 menu. If not, install it from the Microsoft Store or with this command, open \
+                 it once, then plug your iPhone in.",
                 h_flex()
                     .gap_2()
                     .items_center()

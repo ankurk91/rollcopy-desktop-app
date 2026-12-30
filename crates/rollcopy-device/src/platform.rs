@@ -19,10 +19,19 @@ fn default_host_name() -> &'static str {
     if cfg!(windows) { "Windows" } else { "Linux" }
 }
 
+/// Apple Mobile Device Service's port while it runs (Windows).
+#[cfg(not(unix))]
+const SERVICE_PORT: u16 = 27015;
+/// How long a check waits for that port. Refused connections fail at once;
+/// this only bounds a port that doesn't answer at all.
+#[cfg(not(unix))]
+const SERVICE_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(300);
+
 /// Whether the phone service is installed. Linux: the usbmuxd program (its
-/// socket only exists while an Apple device is plugged in). Windows: Apple
-/// Mobile Device Service (from the Apple Devices app or iTunes), which
-/// always listens on 127.0.0.1:27015 while it's installed and running.
+/// socket only exists while an Apple device is plugged in). Windows: whether
+/// Apple Mobile Device Service (from the Apple Devices app or iTunes)
+/// answers on 127.0.0.1:27015, so installed but not running looks the same
+/// as not installed; the guide covers both.
 pub(crate) fn phone_service_installed() -> bool {
     #[cfg(unix)]
     return ["/usr/sbin/usbmuxd", "/usr/bin/usbmuxd", "/sbin/usbmuxd"]
@@ -30,8 +39,23 @@ pub(crate) fn phone_service_installed() -> bool {
         .any(|p| std::path::Path::new(p).exists());
     #[cfg(not(unix))]
     {
-        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], 27015));
-        std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(300)).is_ok()
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], SERVICE_PORT));
+        std::net::TcpStream::connect_timeout(&addr, SERVICE_TIMEOUT).is_ok()
+    }
+}
+
+/// [`phone_service_installed`] for async code: on Windows it waits for the
+/// port without holding up the runtime's thread.
+pub(crate) async fn phone_service_installed_async() -> bool {
+    #[cfg(unix)]
+    return phone_service_installed();
+    #[cfg(not(unix))]
+    {
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], SERVICE_PORT));
+        matches!(
+            tokio::time::timeout(SERVICE_TIMEOUT, tokio::net::TcpStream::connect(addr)).await,
+            Ok(Ok(_))
+        )
     }
 }
 
