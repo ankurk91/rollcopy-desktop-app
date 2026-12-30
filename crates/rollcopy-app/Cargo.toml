@@ -1,6 +1,6 @@
 [package]
 name = "rollcopy-app"
-description = "Copy photos and videos from an iPhone to Linux over USB"
+description = "Copy photos and videos from an iPhone to Linux or Windows over USB"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
