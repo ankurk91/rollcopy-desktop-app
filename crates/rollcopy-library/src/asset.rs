@@ -196,6 +196,17 @@ impl SavePlan {
     }
 }
 
+/// Whether `.MOV` videos are saved as MP4, which needs ffmpeg. On unless
+/// [`set_mov_to_mp4`] turns it off.
+static MOV_TO_MP4: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Saves `.MOV` videos as MP4 (`true`, the default) or as they are. The
+/// Windows app turns it off when ffmpeg isn't installed (users install it
+/// themselves there). Set it before anything is planned or copied.
+pub fn set_mov_to_mp4(on: bool) {
+    MOV_TO_MP4.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 impl Asset {
     pub fn save_plan(&self) -> SavePlan {
         let source = self
@@ -208,7 +219,7 @@ impl Asset {
             .unwrap_or_default();
         let to_ext = match from_ext.as_str() {
             "HEIC" | "HEIF" => "JPG".to_owned(),
-            "MOV" => "MP4".to_owned(),
+            "MOV" if MOV_TO_MP4.load(std::sync::atomic::Ordering::Relaxed) => "MP4".to_owned(),
             "JPEG" => "JPG".to_owned(),
             other => other.to_owned(),
         };
