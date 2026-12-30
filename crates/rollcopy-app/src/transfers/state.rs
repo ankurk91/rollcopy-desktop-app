@@ -203,7 +203,7 @@ pub(super) fn spawn_open(path: PathBuf) {
     // Reap the child on a thread so it doesn't linger as a zombie.
     std::thread::spawn(move || {
         let _ = std::process::Command::new(crate::desktop::OPENER)
-            .arg(path)
+            .arg(crate::desktop::opener_arg(&path))
             .status();
     });
 }
