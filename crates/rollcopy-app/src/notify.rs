@@ -8,9 +8,9 @@
 //! notificationDaemon.js), so a connection per notification made popups
 //! vanish instantly: the sound played, nothing showed (found 2026-11-12).
 //!
-//! On Windows they're toasts. Until an installer registers Rollcopy's own
-//! AppUserModelID, they're sent under PowerShell's, so Windows names
-//! PowerShell as their sender.
+//! On Windows they're toasts, sent under Rollcopy's AppUserModelID when the
+//! installer registered it, else (the zip) under PowerShell's, so Windows
+//! names PowerShell as their sender.
 
 #[cfg(unix)]
 use std::collections::{HashMap, VecDeque};

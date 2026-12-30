@@ -62,6 +62,8 @@ Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm
 Source: "..\..\target\release\rollcopy.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\icons\rollcopy.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+; Written by packaging/notices.sh in release.yml.
+Source: "..\..\target\release\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Rollcopy"; Filename: "{app}\rollcopy.exe"
