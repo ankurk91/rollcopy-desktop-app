@@ -21,18 +21,42 @@ pub struct DebugInfo {
     pub phone: String,
 }
 
+/// The distribution's name, e.g. "Ubuntu 24.04.1 LTS".
+#[cfg(unix)]
+fn os_name() -> Option<String> {
+    std::fs::read_to_string("/etc/os-release")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find_map(|l| l.strip_prefix("PRETTY_NAME="))
+                .map(|v| v.trim_matches('"').to_owned())
+        })
+}
+
+/// E.g. "Windows 11 24H2 (build 26100)". The registry's `ProductName` still
+/// says "Windows 10" on Windows 11, so the build number decides.
+#[cfg(windows)]
+fn os_name() -> Option<String> {
+    let key = windows_registry::LOCAL_MACHINE
+        .open(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+        .ok()?;
+    let build: u32 = key.get_string("CurrentBuildNumber").ok()?.parse().ok()?;
+    let name = if build >= 22000 {
+        "Windows 11"
+    } else {
+        "Windows 10"
+    };
+    Some(match key.get_string("DisplayVersion") {
+        Ok(v) if !v.is_empty() => format!("{name} {v} (build {build})"),
+        _ => format!("{name} (build {build})"),
+    })
+}
+
 impl DebugInfo {
     /// Collects the details. Runs `usbmuxd --version` and `ffmpeg -version`,
     /// so call it off the UI thread when it matters.
     pub fn collect(phone: Option<String>) -> Self {
-        let os = std::fs::read_to_string("/etc/os-release")
-            .ok()
-            .and_then(|s| {
-                s.lines()
-                    .find_map(|l| l.strip_prefix("PRETTY_NAME="))
-                    .map(|v| v.trim_matches('"').to_owned())
-            })
-            .unwrap_or_else(|| "unknown".into());
+        let os = os_name().unwrap_or_else(|| "unknown".into());
         let desktop = format!(
             "{} ({})",
             std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".into()),
