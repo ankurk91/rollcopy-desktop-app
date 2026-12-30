@@ -7,6 +7,9 @@
 //! the player opens and plays nothing while `xdg-open` reports success.
 //! Found in an Ubuntu 26.04 VM, 2026-11-13, with both kinds of video.
 //! Players that bring their own decoders (VLC, mpv, …) are fine.
+//!
+//! Windows plays H.264 out of the box, but HEVC needs the *HEVC Video
+//! Extensions* from the Microsoft Store, which many PCs lack (audit #8).
 
 use std::path::{Path, PathBuf};
 
@@ -129,10 +132,25 @@ pub(crate) enum Check {
 }
 
 pub(crate) fn check(name: &str) -> Check {
+    // Windows has Photos and Media Player, and asks which app to use when
+    // none is set; only HEVC may be missing.
+    #[cfg(windows)]
+    {
+        windows_check(
+            name,
+            win::hevc_extension_installed(),
+            win::default_prog_id(name).as_deref(),
+        )
+    }
+    #[cfg(not(windows))]
+    linux_check(name)
+}
+
+#[cfg(not(windows))]
+fn linux_check(name: &str) -> Check {
     // Inside Flatpak the host's apps and codecs can't be seen; the portal
-    // asks the desktop which app to use. Windows has Photos and Media
-    // Player, and asks which app to use when none is set.
-    if cfg!(windows) || crate::flatpak::active() {
+    // asks the desktop which app to use.
+    if crate::flatpak::active() {
         return Check::Fine { app: None };
     }
     let Some(mime) = mime_for(name) else {
@@ -163,6 +181,62 @@ pub(crate) fn check(name: &str) -> Check {
     Check::Fine { app }
 }
 
+/// [`check`] on Windows: a hint for videos when neither the HEVC
+/// extension nor a player with its own decoders is there. `prog_id` is
+/// the default app for the file's extension (`VLC.mp4`), if one is set.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn windows_check(name: &str, hevc_installed: bool, prog_id: Option<&str>) -> Check {
+    let is_video = mime_for(name).is_some_and(|m| m.starts_with("video/"));
+    let own_decoders = prog_id.is_some_and(|id| {
+        let id = id.to_ascii_lowercase();
+        has_own_decoders(&id)
+            || ["potplayer", "mpc-hc", "mpc-be"]
+                .iter()
+                .any(|p| id.contains(p))
+    });
+    if !is_video || hevc_installed || own_decoders {
+        return Check::Fine { app: None };
+    }
+    Check::MayNotPlay {
+        app: None,
+        hint: "most iPhone videos are HEVC, which this computer may not play yet. Install \
+               HEVC Video Extensions from the Microsoft Store, or VLC: \
+               winget install -e --id VideoLAN.VLC"
+            .to_owned(),
+    }
+}
+
+#[cfg(windows)]
+mod win {
+    use windows_registry::CURRENT_USER;
+
+    /// Store apps installed for this user, one subkey per package
+    /// (`Microsoft.HEVCVideoExtension_2.1…_x64__8wekyb3d8bbwe`). The paid
+    /// extension and the free one PC makers ship differ by a final `s`.
+    const PACKAGES: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+
+    pub(super) fn hevc_extension_installed() -> bool {
+        CURRENT_USER.open(PACKAGES).ok().is_some_and(|key| {
+            key.keys()
+                .is_ok_and(|mut names| names.any(|n| n.starts_with("Microsoft.HEVCVideoExtension")))
+        })
+    }
+
+    /// The default app the user picked for this file's extension.
+    pub(super) fn default_prog_id(name: &str) -> Option<String> {
+        let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
+        let base = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{ext}");
+        // Newer Windows 11 builds keep the choice under `UserChoiceLatest`.
+        ["UserChoiceLatest", "UserChoice"].iter().find_map(|sub| {
+            CURRENT_USER
+                .open(format!(r"{base}\{sub}"))
+                .ok()?
+                .get_string("ProgId")
+                .ok()
+        })
+    }
+}
+
 /// A plain message for a failed `xdg-open` (its exit codes: 2 file not
 /// found, 3 a required tool missing, 4 the action failed, which is what
 /// "no app for this kind of file" looks like).
@@ -191,6 +265,21 @@ mod tests {
         assert!(msg.starts_with("no app could open IMG_0001.MOV"), "{msg}");
         assert!(msg.contains("sudo apt install vlc"));
         assert!(xdg_open_error("IMG_0001.HEIC", Some(4)).contains("image viewer"));
+    }
+
+    #[test]
+    fn hevc_hint_only_for_videos_without_a_decoder() {
+        let hint =
+            |name, hevc, id| matches!(windows_check(name, hevc, id), Check::MayNotPlay { .. });
+        assert!(hint("IMG_0001.MOV", false, None));
+        assert!(hint(
+            "IMG_0001.MP4",
+            false,
+            Some("AppX6eg8h5sxqq90pv53845wmnbewywdqq5h")
+        ));
+        assert!(!hint("IMG_0001.MOV", true, None));
+        assert!(!hint("IMG_0001.MOV", false, Some("VLC.mov")));
+        assert!(!hint("IMG_0001.HEIC", false, None));
     }
 
     #[test]
