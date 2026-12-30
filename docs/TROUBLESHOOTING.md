@@ -21,12 +21,25 @@ the phone, so none of these can harm what's on it.
   Android and iPhone play it in colour. To get standard-colour H.264 files, choose
   *Preferences → Conversion → Videos → H.264 (slower)*.
 - **Something failed:** the transfer list at the bottom shows the reason. *Export error report*
-  saves a CSV, and `~/.local/state/rollcopy/rollcopy.log` has the app's log.
+  saves a CSV, and `rollcopy.log` has the app's log: `~/.local/state/rollcopy/` on Linux,
+  `%LOCALAPPDATA%\ankurk91\rollcopy\data\` on Windows.
+
+### Windows
+
+- **"Install Apple Devices" / phone not detected:** Rollcopy needs Apple's Apple Devices app
+  (Microsoft Store) or iTunes. If it's installed, check that *Apple Mobile Device Service* is running
+  in Services, then unplug and plug in the phone.
+- **Videos are copied as MOV, not MP4:** ffmpeg isn't installed. Run
+  `winget install -e --id Gyan.FFmpeg`, then restart Rollcopy.
+- **"Windows protected your PC" when starting it:** Rollcopy isn't code-signed. Click **More info**,
+  then **Run anyway**.
+- **Notifications come from "Windows PowerShell":** expected until Rollcopy has an installer; they
+  still work, and clicking one opens Rollcopy.
 
 ## Still stuck?
 
 Please report problems with *☰ → Report an Issue*: it opens a GitHub issue form with the version,
-Linux version and phone model filled in (never the phone's name or serial). Or use
+system details and phone model filled in (never the phone's name or serial). Or use
 [Issues](https://github.com/ankurk91/rollcopy-desktop-app/issues) directly.
 
 See also the [FAQ](FAQ.md).

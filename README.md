@@ -2,7 +2,7 @@
   <img src="packaging/icons/io.github.ankurk91.rollcopy-desktop-app.svg" width="128" height="128" alt="Rollcopy logo: a film roll unrolling into a download arrow">
 </p>
 
-# Rollcopy: copy iPhone photos and videos to Linux
+# Rollcopy: copy iPhone photos and videos to Linux and Windows
 
 [![CI](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ankurk91/rollcopy-desktop-app/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/ankurk91/rollcopy-desktop-app)](https://github.com/ankurk91/rollcopy-desktop-app/releases/latest)
@@ -11,17 +11,20 @@
 [![Flatpak on FlatPark](https://img.shields.io/badge/Flatpak-FlatPark-4A90D9?logo=flatpak&logoColor=white)](https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/)
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-CE422B?logo=rust&logoColor=white)](https://www.rust-lang.org)
 
-A **Linux desktop app** that copies photos and videos from an iPhone over a USB cable, as files any
-Android phone, PC or TV can open. No iTunes, no cloud, no account.
+A desktop app for **Linux and Windows** that copies photos and videos from an iPhone over a USB
+cable, as files any Android phone, PC or TV can open. No iTunes, no cloud, no account.
 
 Plug in the phone, tap **Trust**, pick what you want, and Rollcopy copies it to
-`~/Pictures/Rollcopy/<phone name>/YYYY/MM/images|videos/`, converting HEIC to JPG and MOV to MP4
-on the way.
+`Pictures/Rollcopy/<phone name>/YYYY/MM/images|videos/` in your home folder, converting HEIC to JPG
+and MOV to MP4 on the way.
 
 ![Rollcopy on Linux Mint in dark mode: a sidebar with the library by year and month, albums, Hidden and Recently Deleted and the phone at the bottom; a thumbnail grid with filter toggles, copied, Live and video badges and a selected photo; the info pane with photo details; the finished transfers; and the status bar with the selection's size and free space](.github/screenshot.jpg?v=3)
 
-> **Status:** early (0.12.0). Linux only. Tested on Linux Mint 22 (Cinnamon, X11) with iOS 27, and on
-> Ubuntu 26.04 (GNOME, Wayland) in a virtual machine.
+> **Status:** early (0.12.0).
+> - **Linux:** tested on Linux Mint 22 (Cinnamon, X11) with iOS 27, and on Ubuntu 26.04 (GNOME,
+>   Wayland) in a virtual machine.
+> - **Windows:** new, tested on Windows 11 in a virtual machine. No installer yet: a zip with
+>   `rollcopy.exe`.
 
 ## Features
 
@@ -47,8 +50,8 @@ on the way.
   caption added on the phone and keywords.
 - **Android/PC-friendly copies**:
   - HEIC → JPG (keeps colour profile and EXIF, applies rotation)
-  - MOV → MP4 (lossless by default; optional H.264 re-encode for old devices, using the GPU through
-    VA-API and Vulkan when available)
+  - MOV → MP4 (lossless by default; optional H.264 re-encode for old devices, which on Linux uses
+    the GPU through VA-API and Vulkan when available)
   - Edited photos and videos are copied as edited; Live Photos as the still, optionally with the
     motion part as a video (Preferences → Conversion).
 - **Safe copying**: files are written to a temporary file, checked, then renamed, so a failed copy
@@ -81,6 +84,8 @@ your browser, only when you click it.
 
 ## Requirements
 
+### Linux
+
 - Ubuntu 24.04 or newer, or a distribution based on it (Linux Mint 22+, Pop!_OS 24.04, …), 64-bit x86.
 - `usbmuxd` (talks to the phone) and `ffmpeg` **6.1 or newer** (video conversion; Ubuntu 24.04
   ships 6.1.1). The optional H.264 re-encode also needs ffmpeg's `zscale` and `tonemap` filters,
@@ -92,7 +97,24 @@ your browser, only when you click it.
 
 - A USB cable that carries data.
 
+### Windows
+
+- 64-bit Windows 11 (Windows 10 isn't tested yet).
+- Apple's [**Apple Devices**](https://apps.microsoft.com/detail/9NP83LWLPZ9K) app from the Microsoft
+  Store (or iTunes). Rollcopy talks to the phone through the Apple Mobile Device Service it installs;
+  without it, Windows only sees the iPhone as a camera.
+- **ffmpeg** is optional. Without it, videos are copied as they are (`.MOV`); with it, they become
+  `.MP4`. Install it from a terminal, then restart Rollcopy:
+
+  ```powershell
+  winget install -e --id Gyan.FFmpeg
+  ```
+
+- A USB cable that carries data.
+
 ## Install
+
+### Linux
 
 **Flatpak** from [FlatPark](https://flatpark.org/apps/io.github.ankurk91.rollcopy-desktop-app/)
 (any distribution; bundles ffmpeg; needs `usbmuxd` on your system, which Ubuntu and Linux Mint
@@ -135,6 +157,17 @@ packaging/install-local.sh              # builds and installs into ~/.local
 packaging/install-local.sh --uninstall
 ```
 
+### Windows
+
+1. Download `rollcopy-<version>-windows-x86_64.zip` from
+   [Releases](https://github.com/ankurk91/rollcopy-desktop-app/releases) and extract it anywhere.
+2. Run `rollcopy.exe`. The app isn't code-signed, so the first time Windows shows *"Windows
+   protected your PC"*: click **More info**, then **Run anyway**.
+
+There's no installer yet, so there's no Start Menu entry (pin the exe to the taskbar or Start
+instead), and notifications show *Windows PowerShell* as their sender. To remove Rollcopy, delete
+the exe and the folders listed in [Where Rollcopy keeps things](#where-rollcopy-keeps-things).
+
 ## Using it
 
 1. Connect the iPhone with a cable and unlock it.
@@ -157,21 +190,21 @@ searches and I shows or hides the info pane. Press **F1** in the app for the ful
   from the phone.
 
 Please report problems with *☰ → Report an Issue*: it opens a GitHub issue form with the version,
-Linux version and phone model filled in (never the phone's name or serial). Or use
+system details and phone model filled in (never the phone's name or serial). Or use
 [Issues](https://github.com/ankurk91/rollcopy-desktop-app/issues) directly.
 
 ## Where Rollcopy keeps things
 
-| Path | What |
-|---|---|
-| `~/.config/rollcopy/config.toml` | Preferences |
-| `~/.local/state/rollcopy/` | Window layout, failed-copy history, `rollcopy.log` (attach it to bug reports) |
-| `~/.cache/rollcopy/` | Thumbnails (safe to delete) |
+| Linux | Windows | What |
+|---|---|---|
+| `~/.config/rollcopy/config.toml` | `%APPDATA%\ankurk91\rollcopy\config\config.toml` | Preferences |
+| `~/.local/state/rollcopy/` | `%LOCALAPPDATA%\ankurk91\rollcopy\data\` | Window layout, failed-copy history, `rollcopy.log` (attach it to bug reports) |
+| `~/.cache/rollcopy/` | `%LOCALAPPDATA%\ankurk91\rollcopy\cache\` | Thumbnails (safe to delete) |
 
 The cache and state folders are readable by you only. While a phone loads, Rollcopy copies its Photos
-database (dates, places, albums) and its search index into `~/.cache/rollcopy/db/` and deletes them as soon as
-the library is read.
-Full-size photos for the viewer and files you *Open* are kept in `~/.cache/rollcopy/view/` and `open/` until
+database (dates, places, albums) and its search index into the cache folder's `db/` and deletes them as soon
+as the library is read.
+Full-size photos for the viewer and files you *Open* are kept in the cache folder's `view/` and `open/` until
 Rollcopy quits. Thumbnails stay until you reset; those of Hidden-album items are deleted unless you show that album.
 
 *Preferences → App → Reset and restart* clears all three (never your copied files or the phone).
@@ -194,6 +227,12 @@ cargo deb -p rollcopy-app                      # .deb (needs cargo-deb 3.8)
 packaging/build-appimage.sh                   # AppImage
 ```
 
+**Windows:** install Rust with [rustup](https://rustup.rs) and the
+[Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (*Desktop
+development with C++*), then `cargo build --release -p rollcopy-app`. HEIC decoding there uses the
+pure-Rust [heifer](https://crates.io/crates/heifer) crate, so libheif and libde265 aren't needed.
+The [Windows workflow](.github/workflows/windows.yml) builds and tests it the same way.
+
 The workspace is split into headless crates (device access, Photos library, conversion, copy queue)
 and the gpui app. [docs/PLAN.md](docs/PLAN.md) has the design, decisions and what was learned about iOS along
 the way. AI coding agents: see [AGENTS.md](AGENTS.md).
@@ -202,10 +241,12 @@ the way. AI coding agents: see [AGENTS.md](AGENTS.md).
 
 [MIT](LICENSE). Built with [gpui](https://github.com/zed-industries/zed) and
 [gpui-kit / gpui-component](https://github.com/longbridge/gpui-kit) (Apache-2.0),
-[idevice](https://crates.io/crates/idevice) (MIT), libheif and libde265 (LGPL-3.0), FFmpeg
-(run as a separate program) and [Lucide](https://lucide.dev) icons (ISC).
+[idevice](https://crates.io/crates/idevice) (MIT), libheif and libde265 (LGPL-3.0, Linux builds),
+[heifer](https://crates.io/crates/heifer) and [tray-icon](https://crates.io/crates/tray-icon)
+(MIT/Apache-2.0, Windows builds), FFmpeg (run as a separate program) and [Lucide](https://lucide.dev)
+icons (ISC).
 
-libheif and libde265 are under the LGPL-3.0. libde265 is linked dynamically (the system's copy).
+libheif and libde265 are under the LGPL-3.0 and only in the Linux builds. libde265 is linked dynamically (the system's copy).
 libheif is compiled into the `rollcopy` binary through the
 [libheif-rs](https://crates.io/crates/libheif-rs) crate's `embedded-libheif` feature. As the LGPL asks,
 you can rebuild Rollcopy with a modified libheif: the complete source is in this repository and
