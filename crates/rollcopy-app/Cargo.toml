@@ -75,8 +75,8 @@ priority = "optional"
 depends = "$auto, usbmuxd, ffmpeg"
 assets = [
     ["target/release/rollcopy", "usr/bin/", "755"],
-    ["../../packaging/io.github.ankurk91.rollcopy-desktop-app.desktop", "usr/share/applications/", "644"],
-    ["../../packaging/io.github.ankurk91.rollcopy-desktop-app.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["../../packaging/linux/io.github.ankurk91.rollcopy-desktop-app.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/io.github.ankurk91.rollcopy-desktop-app.metainfo.xml", "usr/share/metainfo/", "644"],
     ["../../packaging/icons/io.github.ankurk91.rollcopy-desktop-app.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
     ["../../README.md", "usr/share/doc/rollcopy/README.md", "644"],
 ]

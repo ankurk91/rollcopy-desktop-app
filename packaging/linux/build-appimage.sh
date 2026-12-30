@@ -7,7 +7,7 @@
 set -euo pipefail
 
 ID=io.github.ankurk91.rollcopy-desktop-app
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)}"
 APPDIR="$ROOT/target/AppDir"
 OUT="$ROOT/dist"
@@ -19,17 +19,17 @@ fi
 
 mkdir -p "$OUT"
 # shellcheck source=linuxdeploy.sh
-source "$ROOT/packaging/linuxdeploy.sh"
+source "$ROOT/packaging/linux/linuxdeploy.sh"
 
 rm -rf "${APPDIR:?}"
 mkdir -p "$APPDIR/usr/share/metainfo"
 # appimagetool looks for the older .appdata.xml name.
-cp "$ROOT/packaging/$ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$ID.appdata.xml"
+cp "$ROOT/packaging/linux/$ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$ID.appdata.xml"
 export LINUXDEPLOY_OUTPUT_VERSION="$VERSION"
 cd "$OUT"
 "$LD" --appdir "$APPDIR" \
     --executable "$BIN" \
-    --desktop-file "$ROOT/packaging/$ID.desktop" \
+    --desktop-file "$ROOT/packaging/linux/$ID.desktop" \
     --icon-file "$ROOT/packaging/icons/$ID.svg" \
     --output appimage
 ls -l "$OUT"/*.AppImage
