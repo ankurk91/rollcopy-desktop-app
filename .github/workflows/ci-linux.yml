@@ -29,10 +29,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # apt normally takes seconds; a slow mirror once took an hour. Fail fast.
       - name: Install system packages
+        timeout-minutes: 5
         run: packaging/linux/ci-deps.sh
 
       - name: Install ffmpeg (for the video conversion test)
+        timeout-minutes: 5
         run: sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install Rust (stable, with rustfmt and clippy)
@@ -63,6 +66,7 @@ jobs:
           persist-credentials: false
 
       - name: Install the validators
+        timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
