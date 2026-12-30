@@ -534,11 +534,14 @@ impl MainView {
     }
 }
 
-/// The command that installs ffmpeg on Windows, shown where MOV → MP4 is off.
-pub(crate) const INSTALL_FFMPEG: &str = "winget install -e --id Gyan.FFmpeg";
+/// The command that installs ffmpeg, shown where MOV → MP4 is off.
+pub(crate) const INSTALL_FFMPEG: &str = if cfg!(windows) {
+    "winget install -e --id Gyan.FFmpeg"
+} else {
+    "sudo apt install ffmpeg"
+};
 
-/// Why videos come out as MOV (ffmpeg missing; only the Windows app turns
-/// MP4 off), until closed for good.
+/// Why videos come out as MOV (ffmpeg missing), until closed for good.
 pub(crate) fn render_ffmpeg_banner(cx: &App) -> Option<AnyElement> {
     if rollcopy_library::mov_to_mp4() || Prefs::get(cx).ui.ffmpeg_notice_closed {
         return None;
