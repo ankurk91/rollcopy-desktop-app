@@ -9,15 +9,25 @@ use std::time::{Duration, Instant};
 
 use rollcopy_convert::{ConvertError, VideoMode, ffmpeg_available, shutdown, to_mp4_with};
 
-/// ffmpeg processes whose command line mentions `path`.
+/// ffmpeg processes whose command line mentions `path`, on any system
+/// (Linux has `/proc`, Windows doesn't; there the program is `ffmpeg.exe`).
 fn ffmpeg_writing(path: &Path) -> usize {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let needle = path.to_string_lossy().into_owned();
-    std::fs::read_dir("/proc")
-        .unwrap()
-        .flatten()
-        .filter_map(|e| std::fs::read(e.path().join("cmdline")).ok())
-        .map(|c| String::from_utf8_lossy(&c).replace('\0', " "))
-        .filter(|c| c.starts_with("ffmpeg") && c.contains(&needle))
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        ProcessRefreshKind::new().with_cmd(UpdateKind::Always),
+    );
+    sys.processes()
+        .values()
+        .filter(|p| {
+            let name = p.name().to_string_lossy();
+            (name == "ffmpeg" || name == "ffmpeg.exe")
+                && p.cmd()
+                    .iter()
+                    .any(|a| a.to_string_lossy().contains(&needle))
+        })
         .count()
 }
 

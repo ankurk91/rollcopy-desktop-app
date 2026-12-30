@@ -26,6 +26,8 @@ heifer = { version = "=1.12.0", default-features = false, features = ["heic"] }
 libheif-rs = { version = "=3.0.0", default-features = false, features = ["embedded-libheif", "v1_23"] }
 
 [dev-dependencies]
+# Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
+sysinfo = { version = "0.31", default-features = false, features = ["system"] }
 tempfile = "3"
 # Linux tests also run the Windows decoder.
 heifer = { version = "=1.12.0", default-features = false, features = ["heic"] }
