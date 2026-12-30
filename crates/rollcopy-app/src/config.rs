@@ -271,6 +271,8 @@ pub struct UiState {
     pub last_update_check: Option<i64>,
     /// The first-run guide was seen.
     pub welcomed: bool,
+    /// The "ffmpeg isn't installed" banner was closed (Windows).
+    pub ffmpeg_notice_closed: bool,
 }
 
 impl Default for UiState {
@@ -286,6 +288,7 @@ impl Default for UiState {
             transfers_height: crate::transfers::PANEL_H,
             last_update_check: None,
             welcomed: false,
+            ffmpeg_notice_closed: false,
         }
     }
 }

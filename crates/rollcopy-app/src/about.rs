@@ -524,6 +524,61 @@ impl MainView {
     }
 }
 
+/// The command that installs ffmpeg on Windows, shown where MOV → MP4 is off.
+pub(crate) const INSTALL_FFMPEG: &str = "winget install -e --id Gyan.FFmpeg";
+
+/// Why videos come out as MOV (ffmpeg missing; only the Windows app turns
+/// MP4 off), until closed for good.
+pub(crate) fn render_ffmpeg_banner(cx: &App) -> Option<AnyElement> {
+    if rollcopy_library::mov_to_mp4() || Prefs::get(cx).ui.ffmpeg_notice_closed {
+        return None;
+    }
+    let theme = cx.theme().clone();
+    Some(
+        h_flex()
+            .w_full()
+            .px_4()
+            .py_1()
+            .gap_2()
+            .items_center()
+            .text_sm()
+            .bg(theme.warning.opacity(0.15))
+            .child(div().flex_1().min_w_0().child(
+                "ffmpeg isn't installed, so videos are copied as MOV, not MP4. To get MP4, run \
+                 this in Terminal and restart Rollcopy:",
+            ))
+            .child(
+                div()
+                    .flex_none()
+                    .px_2()
+                    .rounded_md()
+                    .bg(theme.muted)
+                    .font_family("monospace")
+                    .child(INSTALL_FFMPEG),
+            )
+            .child(
+                btn("ffmpeg-copy")
+                    .xsmall()
+                    .outline()
+                    .icon(IconName::Copy)
+                    .label("Copy")
+                    .on_click(|_, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(INSTALL_FFMPEG.to_owned()))
+                    }),
+            )
+            .child(
+                btn("ffmpeg-close")
+                    .xsmall()
+                    .ghost()
+                    .icon(IconName::X)
+                    .on_click(|_, _, cx| {
+                        Prefs::update_ui(cx, |ui| ui.ffmpeg_notice_closed = true);
+                    }),
+            )
+            .into_any_element(),
+    )
+}
+
 pub(crate) fn overlay(id: &'static str, card: AnyElement) -> AnyElement {
     div()
         .id(id)

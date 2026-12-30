@@ -226,10 +226,18 @@ fn pages() -> Vec<SettingPage> {
                                 },
                             ),
                         )
-                        .description(
+                        .description(if rollcopy_library::mov_to_mp4() {
                             "Lossless keeps the iPhone's HDR video as is (plays in VLC, Android, \
-                             iPhone). H.264 converts to standard colour and is much slower.",
-                        ),
+                             iPhone). H.264 converts to standard colour and is much slower."
+                                .to_owned()
+                        } else {
+                            format!(
+                                "ffmpeg isn't installed, so videos are copied as MOV and this \
+                                 doesn't apply. To get MP4, run {} in Terminal and restart \
+                                 Rollcopy.",
+                                crate::about::INSTALL_FFMPEG
+                            )
+                        }),
                     )
                     .item(
                         SettingItem::new(
