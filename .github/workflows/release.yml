@@ -53,11 +53,14 @@ jobs:
             exit 1
           fi
 
+      # apt normally takes seconds; a slow mirror once took an hour. Fail fast.
       - name: Install system packages
+        timeout-minutes: 5
         run: packaging/linux/ci-deps.sh
 
       # Bundled into the portable tarball (video conversion).
       - name: Install ffmpeg
+        timeout-minutes: 5
         run: sudo apt-get install -y --no-install-recommends ffmpeg
 
       - name: Install Rust (stable)
