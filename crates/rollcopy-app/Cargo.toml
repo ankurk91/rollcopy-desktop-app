@@ -37,10 +37,13 @@ semver = "1.0.28"
 # in update.rs instead.
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
-ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 resvg = "0.50.0"
 zbus = { version = "5.19", default-features = false, features = ["tokio"] }
 futures-lite = "2"
+
+# The Linux tray (StatusNotifierItem).
+[target.'cfg(unix)'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["tokio"] }
 
 # Windows notifications (toasts) and tray icon.
 [target.'cfg(windows)'.dependencies]

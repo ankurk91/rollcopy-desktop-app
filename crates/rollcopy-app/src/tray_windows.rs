@@ -59,8 +59,10 @@ fn icon(fg: [u8; 3], status: TrayStatus) -> Option<Icon> {
         .find(|i| i.width == ICON_SIZE)?;
     let rgba = argb
         .data
-        .chunks_exact(4)
-        .flat_map(|p| [p[1], p[2], p[3], p[0]])
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[a, r, g, b]| [r, g, b, a])
         .collect();
     Icon::from_rgba(rgba, argb.width, argb.height).ok()
 }
