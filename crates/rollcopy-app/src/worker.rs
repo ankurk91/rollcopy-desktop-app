@@ -692,7 +692,16 @@ async fn serve_full(rx: async_channel::Receiver<FullReq>, tx: async_channel::Sen
         };
         let tx = tx.clone();
         tokio::task::spawn_blocking(move || {
-            let result = finish_full(&raw, &req.dest).map(|()| req.dest);
+            // A decoder that panics must still answer, or the viewer keeps
+            // loading forever.
+            let result = std::panic::catch_unwind(|| finish_full(&raw, &req.dest))
+                .unwrap_or_else(|_| {
+                    crate::applog!("viewer: decoding a photo panicked");
+                    let _ = std::fs::remove_file(&raw);
+                    let _ = std::fs::remove_file(part_path(&req.dest));
+                    Err("this photo couldn't be decoded".to_owned())
+                })
+                .map(|()| req.dest);
             drop(decoder);
             let _ = tx.send_blocking(Event::FullImage {
                 key: req.key,
