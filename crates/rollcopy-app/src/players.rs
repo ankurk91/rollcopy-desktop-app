@@ -11,6 +11,7 @@
 //! Windows plays H.264 out of the box, but HEVC needs the *HEVC Video
 //! Extensions* from the Microsoft Store, which many PCs lack (audit #8).
 
+#[cfg(not(windows))]
 use std::path::{Path, PathBuf};
 
 /// MIME type `xdg-mime` uses for a file name, for the types Rollcopy opens.
@@ -45,6 +46,7 @@ pub(crate) fn has_own_decoders(desktop_id: &str) -> bool {
 
 /// The desktop file id (`org.gnome.Showtime.desktop`) of the default app
 /// for a MIME type, if one is set.
+#[cfg(not(windows))]
 pub(crate) fn default_app(mime: &str) -> Option<String> {
     let out = std::process::Command::new("xdg-mime")
         .args(["query", "default", mime])
@@ -54,6 +56,7 @@ pub(crate) fn default_app(mime: &str) -> Option<String> {
     (!id.is_empty()).then_some(id)
 }
 
+#[cfg(not(windows))]
 fn data_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     if let Some(home) = std::env::var_os("XDG_DATA_HOME")
@@ -74,6 +77,7 @@ fn data_dirs() -> Vec<PathBuf> {
 }
 
 /// The app's display name (`Videos`), from its desktop file.
+#[cfg(not(windows))]
 pub(crate) fn app_name(desktop_id: &str) -> Option<String> {
     data_dirs().into_iter().find_map(|d| {
         let text = std::fs::read_to_string(d.join("applications").join(desktop_id)).ok()?;
@@ -82,6 +86,7 @@ pub(crate) fn app_name(desktop_id: &str) -> Option<String> {
 }
 
 /// `Name=` of the `[Desktop Entry]` group (the untranslated one).
+#[cfg(not(windows))]
 fn name_from_desktop_file(text: &str) -> Option<String> {
     let mut in_entry = false;
     for line in text.lines() {
@@ -98,10 +103,12 @@ fn name_from_desktop_file(text: &str) -> Option<String> {
 /// Whether GStreamer has the libav plugin, which decodes H.264, HEVC and
 /// AAC. Checked by plugin file, since `gst-inspect-1.0` isn't always
 /// installed.
+#[cfg(not(windows))]
 pub(crate) fn gstreamer_has_libav() -> bool {
     gstreamer_has_libav_in(&gst_plugin_dirs())
 }
 
+#[cfg(not(windows))]
 fn gst_plugin_dirs() -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::env::var("GST_PLUGIN_SYSTEM_PATH_1_0")
         .ok()
@@ -118,6 +125,7 @@ fn gst_plugin_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+#[cfg(not(windows))]
 fn gstreamer_has_libav_in(dirs: &[PathBuf]) -> bool {
     dirs.iter().any(|d| d.join("libgstlibav.so").exists())
 }
@@ -125,6 +133,8 @@ fn gstreamer_has_libav_in(dirs: &[PathBuf]) -> bool {
 /// What to tell the user after asking the system to open `name`: an
 /// error if no app is set for it, or a hint if the app probably can't
 /// play iPhone video.
+// `NoApp` is Linux-only: Windows asks which app to use.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) enum Check {
     Fine { app: Option<String> },
     MayNotPlay { app: Option<String>, hint: String },
@@ -301,6 +311,7 @@ mod tests {
         assert!(!has_own_decoders("org.gnome.Totem.desktop"));
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn desktop_file_name() {
         let text = "[Desktop Entry]\nName[de]=Videos\nName=Videos\nExec=x\n[Desktop Action new]\nName=New\n";
@@ -308,6 +319,7 @@ mod tests {
         assert_eq!(name_from_desktop_file("[Other]\nName=X\n"), None);
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn libav_plugin_detection() {
         let dir = tempfile::tempdir().unwrap();
