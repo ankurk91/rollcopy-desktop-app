@@ -312,8 +312,9 @@ packaging/windows         Inno Setup installer script
 
 - **CI** (pushes to main and PRs; every cargo command uses `--locked`): `ci-linux.yml` on `ubuntu-24.04` runs
   fmt, clippy `-D warnings`, tests (with ffmpeg), `.desktop` and AppStream validation; `ci-windows.yml`
-  on `windows-2025` (no x64 Windows 11 runner exists) runs clippy and tests, with a pinned ffmpeg (Gyan's
-  full build) so the video tests run there too. Both can also be run by hand.
+  on `windows-2025` (no x64 Windows 11 runner exists) runs clippy and tests, with the latest ffmpeg from winget
+  (`Gyan.FFmpeg`, as users install it) so the video tests run there too. winget is on that runner
+  but undocumented, so winget steps have a timeout. Both can also be run by hand.
 - **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): `build-linux` (`ubuntu-24.04`, for
   the glibc 2.39 baseline) makes the `.deb`, AppImage and portable tarball, `build-windows` the zip and
   installer (read-only token, no cache, artifacts kept 7 days); `publish` (`ubuntu-latest`) writes SHA256SUMS,
