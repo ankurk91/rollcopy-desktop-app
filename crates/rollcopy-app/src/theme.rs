@@ -10,6 +10,14 @@ use gpui_kit::*;
 
 use crate::palette::{self, Palette};
 
+/// Font for commands and paths. Windows has no `monospace` alias, so gpui
+/// would fall back to a proportional font there.
+pub(crate) const MONO_FONT: &str = if cfg!(windows) {
+    "Consolas"
+} else {
+    "monospace"
+};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ThemeChoice {
     /// Follow the desktop's light/dark setting.

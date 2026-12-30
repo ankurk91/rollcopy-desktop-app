@@ -40,7 +40,7 @@ pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElem
                             .py_1()
                             .rounded_md()
                             .bg(theme.muted)
-                            .font_family("monospace")
+                            .font_family(crate::theme::MONO_FONT)
                             .text_sm()
                             .child(INSTALL_APPLE_DEVICES),
                     )
@@ -82,7 +82,7 @@ pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElem
                             .py_1()
                             .rounded_md()
                             .bg(theme.muted)
-                            .font_family("monospace")
+                            .font_family(crate::theme::MONO_FONT)
                             .text_sm()
                             .child(INSTALL_USBMUXD),
                     )

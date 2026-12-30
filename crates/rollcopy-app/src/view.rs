@@ -266,7 +266,18 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Self {
         #[cfg(windows)]
-        crate::tray_windows::start(worker.events_tx.clone());
+        {
+            crate::tray_windows::start(worker.events_tx.clone());
+            cx.spawn(async move |_, cx| {
+                loop {
+                    cx.background_executor()
+                        .timer(crate::tray_windows::THEME_POLL)
+                        .await;
+                    crate::tray_windows::follow_taskbar_theme();
+                }
+            })
+            .detach();
+        }
         let events = worker.events;
         let tray_tx = worker.tray;
         // `spawn_in` so event handling can reach the window (tray "Show").
@@ -758,6 +769,7 @@ impl Render for MainView {
                 .child(toolbar)
                 .children(self.render_update_banner(cx))
                 .children(crate::about::render_ffmpeg_banner(cx))
+                .children(crate::about::render_onedrive_banner(cx))
                 .children(Prefs::get(cx).notice.clone().map(|n| {
                     div()
                         .w_full()

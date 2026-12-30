@@ -406,24 +406,7 @@ fn base_folder_row(cx: &mut App) -> AnyElement {
                 .small()
                 .outline()
                 .label("Choose…")
-                .on_click(|_, _, cx| {
-                    let rx = cx.prompt_for_paths(PathPromptOptions {
-                        files: false,
-                        directories: true,
-                        multiple: false,
-                        prompt: Some("Use this folder".into()),
-                    });
-                    cx.spawn(async move |cx| {
-                        if let Ok(Ok(Some(paths))) = rx.await
-                            && let Some(dir) = paths.into_iter().next()
-                        {
-                            cx.update(|cx| {
-                                Prefs::update_config(cx, |c| c.destination.base_folder = dir)
-                            });
-                        }
-                    })
-                    .detach();
-                }),
+                .on_click(|_, _, cx| choose_base_folder(cx)),
         )
         .child(
             btn("base-reset")
@@ -435,6 +418,24 @@ fn base_folder_row(cx: &mut App) -> AnyElement {
                 }),
         )
         .into_any_element()
+}
+
+/// Asks for a new base folder and saves it.
+pub(crate) fn choose_base_folder(cx: &mut App) {
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: Some("Use this folder".into()),
+    });
+    cx.spawn(async move |cx| {
+        if let Ok(Ok(Some(paths))) = rx.await
+            && let Some(dir) = paths.into_iter().next()
+        {
+            cx.update(|cx| Prefs::update_config(cx, |c| c.destination.base_folder = dir));
+        }
+    })
+    .detach();
 }
 
 /// Folders picked per phone with the toolbar's 📁, with a way to forget them.

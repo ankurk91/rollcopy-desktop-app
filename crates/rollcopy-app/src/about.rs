@@ -370,7 +370,7 @@ impl MainView {
                                 div()
                                     .w(px(190.))
                                     .flex_shrink_0()
-                                    .font_family("monospace")
+                                    .font_family(crate::theme::MONO_FONT)
                                     .child(*keys),
                             )
                             .child(
@@ -566,7 +566,7 @@ pub(crate) fn render_ffmpeg_banner(cx: &App) -> Option<AnyElement> {
                     .px_2()
                     .rounded_md()
                     .bg(theme.muted)
-                    .font_family("monospace")
+                    .font_family(crate::theme::MONO_FONT)
                     .child(INSTALL_FFMPEG),
             )
             .child(
@@ -586,6 +586,49 @@ pub(crate) fn render_ffmpeg_banner(cx: &App) -> Option<AnyElement> {
                     .icon(IconName::X)
                     .on_click(|_, _, cx| {
                         Prefs::update_ui(cx, |ui| ui.ffmpeg_notice_closed = true);
+                    }),
+            )
+            .into_any_element(),
+    )
+}
+
+/// Banner when the base folder is in OneDrive: everything copied there is
+/// uploaded too (audit #9). Never moves the folder by itself.
+pub(crate) fn render_onedrive_banner(cx: &App) -> Option<AnyElement> {
+    let prefs = Prefs::get(cx);
+    if prefs.ui.onedrive_notice_closed
+        || !crate::config::in_onedrive(&prefs.config.destination.base_folder)
+    {
+        return None;
+    }
+    let theme = cx.theme().clone();
+    Some(
+        h_flex()
+            .w_full()
+            .px_4()
+            .py_1()
+            .gap_2()
+            .items_center()
+            .text_sm()
+            .bg(theme.warning.opacity(0.15))
+            .child(div().flex_1().min_w_0().child(
+                "Copies go to a folder in OneDrive, so they're uploaded too and use your \
+                 OneDrive storage.",
+            ))
+            .child(
+                btn("onedrive-choose")
+                    .xsmall()
+                    .outline()
+                    .label("Choose another folder")
+                    .on_click(|_, _, cx| crate::prefs_window::choose_base_folder(cx)),
+            )
+            .child(
+                btn("onedrive-close")
+                    .xsmall()
+                    .ghost()
+                    .icon(IconName::X)
+                    .on_click(|_, _, cx| {
+                        Prefs::update_ui(cx, |ui| ui.onedrive_notice_closed = true);
                     }),
             )
             .into_any_element(),
