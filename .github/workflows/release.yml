@@ -123,22 +123,16 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target/release/rollcopy.exe, LICENSE -DestinationPath "dist/rollcopy-$version-windows-x86_64.zip"
 
-      # Inno Setup 7, pinned: the official installer from its GitHub release,
-      # checked against this SHA-256, installed into a folder of our own (so
-      # ISCC.exe's path doesn't depend on the version or the runner image).
+      # Inno Setup 7.1.1 from winget (the runner has 6, which can't build this
+      # script); winget checks the download against the package's SHA-256.
+      # Installed into a folder of our own, so ISCC.exe's path is known.
       - name: Install Inno Setup
         shell: pwsh
-        env:
-          INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
-          INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+        timeout-minutes: 10
         run: |
-          $installer = "$env:RUNNER_TEMP\innosetup.exe"
-          Invoke-WebRequest -Uri $env:INNO_URL -OutFile $installer
-          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup installer checksum mismatch: $hash" }
           $dir = "$env:RUNNER_TEMP\inno"
-          $p = Start-Process $installer -Wait -PassThru -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=$dir"
-          if ($p.ExitCode -ne 0) { throw "Inno Setup install failed: $($p.ExitCode)" }
+          winget install -e --id JRSoftware.InnoSetup.7 --version 7.1.1 --scope user --location $dir --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
+          if ($LASTEXITCODE -ne 0) { throw "winget failed: $LASTEXITCODE" }
           if (-not (Test-Path "$dir\ISCC.exe")) { throw "ISCC.exe not found in $dir" }
           "INNO_DIR=$dir" >> $env:GITHUB_ENV
 
@@ -159,7 +153,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Only downloads the finished packages; nothing is compiled or run here.
   publish:
     name: Attest and create a draft release
     needs: [build-linux, build-windows]

@@ -302,8 +302,8 @@ Windows 11 VM with USB passthrough.
   app. Commands are shown in Consolas: Windows has no `monospace` font alias.
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
-- **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 from its
-  GitHub release, pinned by SHA-256, into a folder of its own): a 64-bit installer, per user, no
+- **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 with winget,
+  `JRSoftware.InnoSetup.7 --version 7.1.1`, into a folder of its own; the runner's own Inno Setup is 6): a 64-bit installer, per user, no
   admin prompt, `%LOCALAPPDATA%\Programs\Rollcopy`, Start Menu entry. Setup and Uninstall check the
   named mutex `ankurk91.Rollcopy` (`AppMutex`), which the app holds while it runs (`single-instance`
   crate; `CreateMutexW` itself would need unsafe code), and ask the user to quit Rollcopy first: it
