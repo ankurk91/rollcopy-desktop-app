@@ -22,11 +22,23 @@ pub(crate) const GIT_HASH: &str = env!("ROLLCOPY_GIT_HASH");
 /// Once-a-day limit for the automatic startup check.
 const DAY_SECS: i64 = 24 * 60 * 60;
 
+/// What this build contains: HEIC is decoded by libheif + libde265 on
+/// Linux and by heifer on Windows, which also has tray-icon.
+#[cfg(unix)]
 const CREDITS: &[(&str, &str)] = &[
     ("gpui, gpui-kit, gpui-component", "Apache-2.0"),
     ("idevice", "MIT"),
     ("libheif", "LGPL-3.0"),
     ("libde265", "LGPL-3.0"),
+    ("FFmpeg (run as a separate program)", "LGPL/GPL"),
+    ("Lucide icons", "ISC/MIT"),
+];
+#[cfg(not(unix))]
+const CREDITS: &[(&str, &str)] = &[
+    ("gpui, gpui-kit, gpui-component", "Apache-2.0"),
+    ("idevice", "MIT"),
+    ("heifer", "MIT/Apache-2.0"),
+    ("tray-icon", "MIT/Apache-2.0"),
     ("FFmpeg (run as a separate program)", "LGPL/GPL"),
     ("Lucide icons", "ISC/MIT"),
 ];
@@ -217,11 +229,9 @@ impl MainView {
                     .child("Rollcopy"),
             )
             .child(muted(version_line(), &theme))
-            .child(
-                div()
-                    .text_center()
-                    .child("Copy photos and videos from your iPhone to Linux over a USB cable."),
-            )
+            .child(div().text_center().child(
+                "Copy photos and videos from your iPhone to your computer over a USB cable.",
+            ))
             .child(
                 h_flex()
                     .mt_2()

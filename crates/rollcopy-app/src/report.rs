@@ -21,6 +21,21 @@ pub struct DebugInfo {
     pub phone: String,
 }
 
+/// usbmuxd's version (Linux), or whether Apple Mobile Device Service is
+/// there (Windows).
+fn phone_service() -> String {
+    if cfg!(windows) {
+        let state = if rollcopy_device::usbmuxd_installed() {
+            "running"
+        } else {
+            "not found"
+        };
+        format!("Apple Mobile Device Service {state}")
+    } else {
+        tool_version("usbmuxd", "--version", |l| l.to_owned())
+    }
+}
+
 /// The distribution's name, e.g. "Ubuntu 24.04.1 LTS".
 #[cfg(unix)]
 fn os_name() -> Option<String> {
@@ -57,16 +72,19 @@ impl DebugInfo {
     /// so call it off the UI thread when it matters.
     pub fn collect(phone: Option<String>) -> Self {
         let os = os_name().unwrap_or_else(|| "unknown".into());
+        #[cfg(unix)]
         let desktop = format!(
             "{} ({})",
             std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".into()),
             std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".into())
         );
+        #[cfg(not(unix))]
+        let desktop = "n/a".to_owned();
         Self {
             version: format!("{} ({})", update::current_version(), crate::about::GIT_HASH),
             os,
             desktop,
-            usbmuxd: tool_version("usbmuxd", "--version", |l| l.to_owned()),
+            usbmuxd: phone_service(),
             ffmpeg: tool_version("ffmpeg", "-version", |l| {
                 // "ffmpeg version 6.1.1-3ubuntu5 Copyright …" → "6.1.1-3ubuntu5"
                 l.split_whitespace().nth(2).unwrap_or(l).to_owned()
@@ -77,7 +95,7 @@ impl DebugInfo {
 
     pub fn text(&self) -> String {
         format!(
-            "Rollcopy {}\nOS: {}\nDesktop: {}\nusbmuxd: {}\nffmpeg: {}\nPhone: {}\nLog: {}",
+            "Rollcopy {}\nOS: {}\nDesktop: {}\nPhone service: {}\nffmpeg: {}\nPhone: {}\nLog: {}",
             self.version,
             self.os,
             self.desktop,
@@ -86,7 +104,9 @@ impl DebugInfo {
             self.phone,
             home_relative(
                 &crate::paths::app_dirs().log(),
+                // Windows has no HOME; its home folder is USERPROFILE.
                 std::env::var_os("HOME")
+                    .or_else(|| std::env::var_os("USERPROFILE"))
                     .as_deref()
                     .map(std::path::Path::new)
             )
@@ -157,7 +177,7 @@ fn encode(s: &str) -> String {
 /// report (review S7).
 fn home_relative(path: &std::path::Path, home: Option<&std::path::Path>) -> String {
     match home.and_then(|h| path.strip_prefix(h).ok()) {
-        Some(rest) => format!("~/{}", rest.display()),
+        Some(rest) => format!("~{}{}", std::path::MAIN_SEPARATOR, rest.display()),
         None => path.display().to_string(),
     }
 }
