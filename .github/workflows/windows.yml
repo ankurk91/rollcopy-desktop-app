@@ -68,6 +68,23 @@ jobs:
           path: target/release/rollcopy.exe
           if-no-files-found: error
 
+      # Inno Setup from Chocolatey: the runner image's copy may be too old
+      # for the script (x64compatible needs 6.3+).
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$version" packaging\windows\rollcopy.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: rollcopy-setup-windows-x86_64
+          path: dist/*-setup.exe
+          if-no-files-found: error
+
       - name: Run clippy on the whole workspace (warnings are errors)
         if: always()
         run: cargo clippy --locked --workspace --all-targets -- -D warnings

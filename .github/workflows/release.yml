@@ -53,7 +53,7 @@ jobs:
           fi
 
       - name: Install system packages
-        run: packaging/ci-deps.sh
+        run: packaging/linux/ci-deps.sh
 
       # Bundled into the portable tarball (video conversion).
       - name: Install ffmpeg
@@ -73,12 +73,12 @@ jobs:
           cp target/debian/*.deb dist/
 
       - name: Build the AppImage
-        run: packaging/build-appimage.sh
+        run: packaging/linux/build-appimage.sh
 
       # Rollcopy with ffmpeg and the libraries they need, in one folder;
       # FlatPark's Flatpak installs this file.
       - name: Build the portable tarball
-        run: packaging/build-portable.sh
+        run: packaging/linux/build-portable.sh
 
       - name: Write SHA256 checksums
         working-directory: dist
@@ -95,7 +95,7 @@ jobs:
   # Apple Devices for the phone service. A failure here doesn't stop the
   # Linux release.
   windows:
-    name: Build the Windows zip (x86-64)
+    name: Build the Windows zip and installer (x86-64)
     runs-on: windows-latest
     timeout-minutes: 75
     steps:
@@ -117,18 +117,30 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path target/release/rollcopy.exe, LICENSE -DestinationPath "dist/rollcopy-$version-windows-x86_64.zip"
 
-      - name: Upload the zip as a workflow artifact
+      # Inno Setup from Chocolatey: the runner image's copy may be too old
+      # for the script (x64compatible needs 6.3+).
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$version" packaging\windows\rollcopy.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload the zip and installer as a workflow artifact
         uses: actions/upload-artifact@v7
         with:
           name: rollcopy-windows
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
           if-no-files-found: error
 
   # Only downloads the finished packages; nothing is compiled or run here.
   publish:
     name: Attest and create a draft release
     needs: [build, windows]
-    # Linux packages alone are enough; the Windows zip is added when it built.
+    # Linux packages alone are enough; the Windows files are added when they built.
     if: github.ref_type == 'tag' && !cancelled() && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -143,19 +155,19 @@ jobs:
           name: rollcopy-packages
           path: dist
 
-      - name: Download the Windows zip
+      - name: Download the Windows zip and installer
         if: needs.windows.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: rollcopy-windows
           path: dist
 
-      # Again, now with the Windows zip when there is one.
+      # Again, now with the Windows files when there are some.
       - name: Write SHA256 checksums
         working-directory: dist
         run: |
           shopt -s nullglob
-          sha256sum -- *.deb *.AppImage *.tar.gz *.zip | tee SHA256SUMS
+          sha256sum -- *.deb *.AppImage *.tar.gz *.zip *.exe | tee SHA256SUMS
 
       - name: Attest build provenance (verify with `gh attestation verify`)
         uses: actions/attest-build-provenance@v4
@@ -165,11 +177,13 @@ jobs:
             dist/*.AppImage
             dist/*.tar.gz
 
-      - name: Attest the Windows zip
+      - name: Attest the Windows zip and installer
         if: needs.windows.result == 'success'
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: dist/*.zip
+          subject-path: |
+            dist/*.zip
+            dist/*.exe
 
       - name: Create a draft GitHub release
         uses: softprops/action-gh-release@v3
