@@ -238,6 +238,16 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   names of the same width (e.g. a neutral first name) so icons don't shift. Save as JPEG ~82 quality
   and bump the `?v=N` on the README link so GitHub's image cache refreshes.
 
+## Keeping the computer awake
+
+- While copies run and the queue isn't paused, `awake.rs` blocks sleep (not the screen): sleep drops
+  USB and would leave the queue paused until someone wakes the computer. Linux: a logind `sleep`
+  inhibitor, held as an fd (`systemd-inhibit --list` shows it); in Flatpak, where the system bus
+  isn't reachable, the Inhibit portal's Suspend flag (not tested in a Flatpak yet). Windows:
+  `SetThreadExecutionState` via `keepawake`, on a thread of its own, because that state belongs to
+  the thread that set it. `keepawake` isn't used on Linux: it brings a blocking zbus with its own
+  runtime and has no portal support.
+
 ## Windows port (in progress, branch `windows-poc`)
 
 Plan and checklist: GitHub issue #2. Checked by `.github/workflows/ci-windows.yml` on pushes to main and

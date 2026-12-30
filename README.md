@@ -62,7 +62,7 @@ and MOV to MP4 on the way.
 - **Transfer queue** with overall progress and time left, time taken per item, pause/resume,
   cancel, retry and an exportable error report; the panel and its columns can be resized. Unplugging or locking the phone
   pauses the queue instead of failing items, and it carries on when the phone is back. A full disk
-  pauses it too.
+  pauses it too. While copies run, the computer doesn't go to sleep (the screen may still turn off).
 - **Tray icon and notifications**: closing the window during a copy keeps Rollcopy running in the tray;
   starting Rollcopy again brings the window back. Click the "Transfers finished" notification to open
   the folder with your copies.

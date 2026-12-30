@@ -290,6 +290,7 @@ pub fn spawn(paths: CachePaths) -> Worker {
                     );
                 }
                 crate::notify::start(ev_tx.clone());
+                crate::awake::start();
                 if cfg!(debug_assertions) && std::env::var_os("ROLLCOPY_DEBUG_NOTIFY").is_some() {
                     crate::notify::send(
                         "Rollcopy notification test",

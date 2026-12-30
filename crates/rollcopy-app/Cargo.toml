@@ -53,6 +53,8 @@ tray-icon = { version = "0.29", default-features = false }
 windows-registry = "0.6"
 # A named mutex the installer checks (AppMutex) before replacing or removing Rollcopy.
 single-instance = "0.3.3"
+# No idle sleep while copies run (awake.rs); Linux asks logind itself.
+keepawake = "0.6.1"
 
 # rollcopy.exe's icon (build.rs; does nothing when building for Linux).
 [build-dependencies]
