@@ -14,7 +14,7 @@
 # Rollcopy runs the ffmpeg next to its own binary when there is one.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VERSION="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/Cargo.toml" | head -1)}"
 DIR="$ROOT/target/portable"
 OUT="$ROOT/dist"
@@ -29,7 +29,7 @@ done
 
 mkdir -p "$OUT"
 # shellcheck source=linuxdeploy.sh
-source "$ROOT/packaging/linuxdeploy.sh"
+source "$ROOT/packaging/linux/linuxdeploy.sh"
 
 rm -rf "${DIR:?}"
 mkdir -p "$DIR/rollcopy"

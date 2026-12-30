@@ -81,7 +81,7 @@ sandbox can't check, so the "plug in" screen mentions it.
 ## How it's distributed
 
 **The portable tarball.** Each GitHub release has
-`rollcopy-<version>-x86_64.tar.gz` (built by `packaging/build-portable.sh` in
+`rollcopy-<version>-x86_64.tar.gz` (built by `packaging/linux/build-portable.sh` in
 the release workflow): one folder, `rollcopy/`, with `usr/bin/{rollcopy,ffmpeg,
 ffprobe}` and the libraries they need in `usr/lib` (linuxdeploy copies them and
 sets `$ORIGIN`-relative RPATHs; base system libraries such as glibc, GL and X11
