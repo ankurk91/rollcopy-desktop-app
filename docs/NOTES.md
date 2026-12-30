@@ -262,9 +262,22 @@ toolchain: `ring` needs MSVC's tools); tested in a Windows 11 VM with USB passth
   nearest-neighbour chroma upsampling differ from each other, so the HEVC decoding matches and only the
   chroma filter differs. Linux tests run the heifer module too; `heifer_matches_libheif_on_real_photos`
   (ignored, `ROLLCOPY_HEIC_DIR`) repeats the check. Not yet seen: 10-bit/HDR-only files, broken files.
-- **Not done yet:** tray, notifications and single-instance (D-Bus on Linux; log says "Unable to open
-  shared memory"), opening files and folders other than Explorer (`xdg-open` elsewhere), free disk
-  space (the full-disk pause can't work), ffmpeg (MOV→MP4), Windows-safe names, installer.
+- **Windows-only paths, all VM-tested (2026-12-30):** tray with `tray-icon` (must live on gpui's main
+  thread, which runs the message loop; colour from the taskbar's `SystemUsesLightTheme`, not the app
+  theme), toasts with `tauri-winrt-notification` (under PowerShell's AppUserModelID until an installer
+  registers Rollcopy's), single instance over a 127.0.0.1 port named in the state folder, files and
+  folders opened with Explorer (whose exit code means nothing, and which misreads `/` in a path: Open
+  showed an empty folder until the phone's `DCIM/100APPLE` was split into parts), free space with
+  `fs4`, `windows_subsystem = "windows"` (no console window) and `CREATE_NO_WINDOW` for ffmpeg.
+- **ffmpeg on Windows is the user's to install** (`winget install ffmpeg`), not bundled. Without it,
+  videos are copied as `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup) and the log says
+  how to get MP4s.
+- **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
+  (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
+- **Releases** add `rollcopy-<version>-windows-x86_64.zip` (release.yml); a failed Windows build
+  doesn't hold up the Linux packages. No code signing yet, so SmartScreen warns on first run.
+- **Not done yet:** an installer (Start Menu entry, Rollcopy's own toast sender), a title bar in
+  Rollcopy's theme, code signing.
 
 ## Ideas checked and turned down
 
