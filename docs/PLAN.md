@@ -308,7 +308,6 @@ crates/rollcopy-cli       headless CLI (`info`, `ls`) for the crates above
 packaging/icons           app and tray icons (SVG; rollcopy.ico for Windows)
 packaging/linux           .desktop, metainfo, install-local.sh, AppImage/portable build scripts, CI packages
 packaging/windows         Inno Setup installer script
-packaging/notices.sh      third-party notices for the packages (cargo-about; about.toml, about.hbs)
 ```
 
 - **CI** (pushes to main and PRs; every cargo command uses `--locked`): `ci-linux.yml` on `ubuntu-24.04` runs
@@ -321,10 +320,7 @@ packaging/notices.sh      third-party notices for the packages (cargo-about; abo
   attests provenance and creates one **draft**, published by hand. Run it by hand (no tag) to only build:
   that's how to get a Windows installer to try before a release. A failed Windows build
   doesn't hold up the Linux packages. Targets Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on
-  usbmuxd and ffmpeg; the AppImage and tarball need them on the host. Every package carries
-  `THIRD-PARTY-NOTICES.txt`, the licences of the crates built in for that target (`packaging/notices.sh`,
-  cargo-about 0.9.3; all permissive). It covers Rust crates only, not the ffmpeg and system libraries
-  the tarball bundles.
+  usbmuxd and ffmpeg; the AppImage and tarball need them on the host.
 - **Flatpak:** runs sandboxed with a usbmuxd relay (FLATPAK.md). Flathub declined it (needs host usbmuxd);
   FlatPark builds it from each published release's tarball.
 - **Dependencies:** Actions on major-version tags; updated by hand and tested locally before releases.
