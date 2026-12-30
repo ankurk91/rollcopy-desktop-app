@@ -278,13 +278,15 @@ pub fn spawn(paths: CachePaths) -> Worker {
                 .expect("tokio runtime");
             rt.block_on(async move {
                 // Before anything is planned: without ffmpeg (Windows users
-                // install it themselves), videos are copied as `.MOV`.
-                #[cfg(windows)]
+                // install it themselves; the AppImage and source builds need
+                // it on the system), videos are copied as `.MOV` instead of
+                // each one being read from the phone and then failing.
                 if !rollcopy_convert::ffmpeg_available() {
                     rollcopy_library::set_mov_to_mp4(false);
                     crate::applog!(
                         "ffmpeg not found: videos are copied as MOV. For MP4, install it \
-                         (winget install -e --id Gyan.FFmpeg) and restart Rollcopy."
+                         ({}) and restart Rollcopy.",
+                        crate::about::INSTALL_FFMPEG
                     );
                 }
                 crate::notify::start(ev_tx.clone());

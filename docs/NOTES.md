@@ -274,9 +274,11 @@ Windows 11 VM with USB passthrough.
   folders opened with Explorer (whose exit code means nothing, and which misreads `/` in a path: Open
   showed an empty folder until the phone's `DCIM/100APPLE` was split into parts), free space with
   `fs4`, `windows_subsystem = "windows"` (no console window) and `CREATE_NO_WINDOW` for ffmpeg.
-- **ffmpeg on Windows is the user's to install** (`winget install -e --id Gyan.FFmpeg`; plain `winget install ffmpeg` finds nothing), not bundled. Without it,
-  videos are copied as `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup); a banner (closable
-  for good) and the Videos preference say how to get MP4s.
+- **ffmpeg on Windows is the user's to install** (`winget install -e --id Gyan.FFmpeg`; plain `winget
+  install ffmpeg` finds nothing), not bundled. On every platform, without ffmpeg videos are copied as
+  `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup) rather than read from the phone and
+  failing; a banner (closable for good) and the Videos preference give the platform's install command
+  (`sudo apt install ffmpeg` on Linux, where only AppImage and source builds can lack it).
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
 - **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 from its

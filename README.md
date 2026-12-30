@@ -88,8 +88,8 @@ your browser, only when you click it.
 
 - Ubuntu 24.04 or newer, or a distribution based on it (Linux Mint 22+, Pop!_OS 24.04, …), 64-bit x86.
 - `usbmuxd` (talks to the phone) and `ffmpeg` **6.1 or newer** (video conversion; Ubuntu 24.04
-  ships 6.1.1). The optional H.264 re-encode also needs ffmpeg's `zscale` and `tonemap` filters,
-  which Ubuntu's build includes:
+  ships 6.1.1; without it, videos are copied as `.MOV`). The optional H.264 re-encode also needs
+  ffmpeg's `zscale` and `tonemap` filters, which Ubuntu's build includes:
 
   ```sh
   sudo apt install usbmuxd ffmpeg

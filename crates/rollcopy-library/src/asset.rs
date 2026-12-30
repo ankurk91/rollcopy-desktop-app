@@ -219,8 +219,8 @@ impl SavePlan {
 static MOV_TO_MP4: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 /// Saves `.MOV` videos as MP4 (`true`, the default) or as they are. The
-/// Windows app turns it off when ffmpeg isn't installed (users install it
-/// themselves there). Set it before anything is planned or copied.
+/// app turns it off when ffmpeg isn't installed. Set it before anything is
+/// planned or copied.
 pub fn set_mov_to_mp4(on: bool) {
     MOV_TO_MP4.store(on, std::sync::atomic::Ordering::Relaxed);
 }
