@@ -113,7 +113,8 @@ pub fn start(events: async_channel::Sender<Event>) {
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
         .with_tooltip("Rollcopy");
-    if let Some(first) = icons[0][0].clone() {
+    let light = taskbar_is_light().unwrap_or(false);
+    if let Some(first) = icons[usize::from(light)][0].clone() {
         builder = builder.with_icon(first);
     }
     match builder.build() {
@@ -133,6 +134,16 @@ pub fn start(events: async_channel::Sender<Event>) {
     }
 }
 
+/// Whether the taskbar is light. Windows sets it apart from apps' light or
+/// dark mode (Personalisation → Colours), so Rollcopy's theme says nothing
+/// about it.
+fn taskbar_is_light() -> Option<bool> {
+    let key = windows_registry::CURRENT_USER
+        .open(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+        .ok()?;
+    key.get_u32("SystemUsesLightTheme").ok().map(|v| v != 0)
+}
+
 /// Shows `state` in the tray, if there is one. Main thread only.
 pub fn update(state: &TrayState) {
     TRAY.with(|t| {
@@ -143,7 +154,8 @@ pub fn update(state: &TrayState) {
         if tray.shown.as_ref() == Some(state) {
             return;
         }
-        let icon = tray.icons[usize::from(state.light_panel)][status_index(state.status)].clone();
+        let light = taskbar_is_light().unwrap_or(state.light_panel);
+        let icon = tray.icons[usize::from(light)][status_index(state.status)].clone();
         if icon.is_some() {
             let _ = tray.icon.set_icon(icon);
         }
