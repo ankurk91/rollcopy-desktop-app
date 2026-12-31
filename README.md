@@ -21,10 +21,10 @@ and MOV to MP4 on the way.
 
 ![Rollcopy on Linux Mint in dark mode: a sidebar with the library by year and month, albums, Hidden and Recently Deleted and the phone at the bottom; a thumbnail grid with filter toggles, copied, Live and video badges and a selected photo; the info pane with photo details; the finished transfers; and the status bar with the selection's size and free space](.github/screenshot.jpg?v=3)
 
-> **Status:** early (0.12.0).
-> - **Linux:** tested on Linux Mint 22 (Cinnamon, X11) with iOS 27, and on Ubuntu 26.04 (GNOME,
->   Wayland) in a virtual machine.
-> - **Windows:** new, tested on Windows 11 in a virtual machine.
+> **Tested on**
+> - **Linux:** Linux Mint 22 (Cinnamon, X11) with iOS 27, and Ubuntu 26.04 (GNOME, Wayland) in a
+>   virtual machine.
+> - **Windows:** Windows 11 in a virtual machine.
 
 ## Features
 

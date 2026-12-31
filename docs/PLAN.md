@@ -384,8 +384,7 @@ No open questions for the user right now.
 
 Nothing queued; features and stability come first.
 
-**Later, once there are more users:** listings (AppImageHub, AUR), a landing page (GitHub Pages) and a
-repo social-preview image.
+**Later, once there are more users:** a landing page (GitHub Pages) and a repo social-preview image.
 
 **Later (v2+):** delete from the phone after copying (needs its own design and explicit confirmation; over PTP,
 deletes skip Recently Deleted and edited items can't be deleted), upload to S3 / cloud
