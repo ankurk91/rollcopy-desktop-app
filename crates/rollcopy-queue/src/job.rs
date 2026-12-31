@@ -121,6 +121,10 @@ fn remove_parts_of(dirs: &[PathBuf], pid: u32) {
 /// Deletes `.rollcopy-<pid>-…part` files in `dir` left by a Rollcopy that
 /// crashed or was killed (audit REL-09). Files of a process that is still
 /// running are kept. Each folder is checked once per session.
+///
+/// Only Linux can look a process up by its id (`/proc`). Elsewhere a file
+/// nobody wrote to for [`ABANDONED_AFTER`] counts as left behind: a job
+/// writes its `.part` until it's done (audit #5).
 pub(crate) fn sweep_orphans(dir: &Path) {
     use std::collections::HashSet;
     use std::sync::Mutex;
@@ -142,7 +146,7 @@ pub(crate) fn sweep_orphans(dir: &Path) {
         let name = name.to_string_lossy();
         if let Some(pid) = orphan_pid(&name)
             && pid != std::process::id()
-            && !process_alive(pid)
+            && left_behind(pid, &e.path())
         {
             let _ = std::fs::remove_file(e.path());
         }
@@ -158,13 +162,21 @@ fn orphan_pid(name: &str) -> Option<u32> {
     rest.split('-').next()?.parse().ok()
 }
 
-fn process_alive(pid: u32) -> bool {
+/// See [`sweep_orphans`].
+const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(3600);
+
+fn left_behind(pid: u32, path: &Path) -> bool {
     if cfg!(target_os = "linux") {
-        Path::new(&format!("/proc/{pid}")).exists()
+        !Path::new(&format!("/proc/{pid}")).exists()
     } else {
-        // Can't tell; keep the file.
-        true
+        untouched_for(path, ABANDONED_AFTER)
     }
+}
+
+fn untouched_for(path: &Path, age: std::time::Duration) -> bool {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e > age))
 }
 
 /// The temporary file a job writes next to its destination:
@@ -574,9 +586,17 @@ mod tests {
         for p in [&dead, &ours, &photo, &lookalike] {
             std::fs::write(p, b"x").unwrap();
         }
+        // Not written to for two hours.
+        let old = dir.path().join(".rollcopy-99999998-1-IMG_4.JPG.part");
+        std::fs::write(&old, b"x").unwrap();
+        let two_hours_ago = SystemTime::now() - std::time::Duration::from_secs(7200);
+        let f = std::fs::File::options().write(true).open(&old).unwrap();
+        f.set_modified(two_hours_ago).unwrap();
+        drop(f);
         sweep_orphans(dir.path());
-        // Only Linux can tell a dead pid (`/proc`); elsewhere it's kept.
+        // Linux tells a dead pid (`/proc`); elsewhere only an old file goes.
         assert_eq!(dead.exists(), !cfg!(target_os = "linux"));
+        assert!(!old.exists());
         assert!(ours.exists() && photo.exists() && lookalike.exists());
         assert_eq!(orphan_pid(".rollcopy-42-7-IMG_1.JPG.part"), Some(42));
         assert_eq!(orphan_pid("IMG_1.JPG.part"), None);
