@@ -22,9 +22,11 @@ tokio = { version = "1", features = ["fs", "rt", "sync", "macros", "time"] }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["fs"] }
 
-# Free disk space on Windows (GetDiskFreeSpaceExW, without unsafe code here).
+# Free disk space on Windows (GetDiskFreeSpaceExW, without unsafe code here),
+# and which drive a folder is on (its volume serial number).
 [target.'cfg(windows)'.dependencies]
 fs4 = { version = "1.1", default-features = false }
+winapi-util = "0.1.11"
 
 [dev-dependencies]
 # Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
