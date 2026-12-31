@@ -192,8 +192,11 @@ pub(crate) fn headline(
     }
 }
 
+/// `p` with the home folder shown as `~` on Linux; Windows has no such
+/// habit and shows the full path.
 pub(super) fn tilde(p: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME")
+    if cfg!(unix)
+        && let Some(home) = crate::paths::home_dir()
         && let Ok(rest) = p.strip_prefix(&home)
     {
         return format!("~/{}", rest.display());
