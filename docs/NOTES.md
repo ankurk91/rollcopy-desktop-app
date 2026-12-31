@@ -260,8 +260,9 @@ Windows 11 VM with USB passthrough.
   Windows only sees the phone as a camera. Trust works as on Linux.
 - **"Is the phone service there?"** is a connect to 127.0.0.1:27015 (async in the watcher, 300 ms at
   most). Installed but not running looks like not installed, so the guide says "Install or open Apple
-  Devices". Reportedly the Store version doesn't show up in Services, so the docs don't send people
-  there; to check on a freshly rebooted Store install.
+  Devices". The Store version's service isn't listed in Services, so the docs don't send people there.
+  It starts at boot without opening the app; terminating the app (Settings → Apps → Advanced options)
+  stops it, and the guide then shows.
 - **Static C runtime** (`.cargo/config.toml`, Windows target only): a fresh Windows has no
   `VCRUNTIME140.dll`, and the exe exited silently with STATUS_DLL_NOT_FOUND (-1073741515).
 - **Flushing a file opened read-only fails on Windows** (access denied); Linux allows it. Settings
