@@ -1,8 +1,9 @@
 //! Small UI helpers shared by the panes.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::base::v_flex;
-use gpui_kit::component::Theme;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::{Icon, Sizable as _, Theme};
 use gpui_kit::*;
 
 pub(crate) fn section_label(text: &'static str, theme: &Theme) -> impl IntoElement {
@@ -95,4 +96,17 @@ pub(crate) fn overlay(id: &'static str, card: AnyElement) -> AnyElement {
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(card)
         .into_any_element()
+}
+
+/// A large icon, for empty states.
+pub(crate) fn big_icon(icon: IconName, color: Hsla) -> impl IntoElement {
+    Icon::new(icon).with_size(px(48.)).text_color(color)
+}
+
+/// The icon for a photo or a video.
+pub(crate) fn kind_icon(kind: rollcopy_library::MediaKind) -> IconName {
+    match kind {
+        rollcopy_library::MediaKind::Video => IconName::Video,
+        rollcopy_library::MediaKind::Photo => IconName::Image,
+    }
 }
