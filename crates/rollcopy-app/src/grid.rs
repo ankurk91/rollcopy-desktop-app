@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rollcopy_library::MediaKind;
 
+use crate::selection::ItemClicks as _;
 use crate::tree::{Selection, month_name};
 use crate::view::{LEFT_W, LibState, MainView, Thumb, btn};
 use crate::worker::{Command, ThumbReq, phone_thumb_path};
@@ -424,12 +425,7 @@ impl MainView {
                 .items_center()
                 .justify_center()
                 .child(
-                    Icon::new(if a.kind == MediaKind::Video {
-                        IconName::Video
-                    } else {
-                        IconName::Image
-                    })
-                    .text_color(theme.muted_foreground),
+                    Icon::new(crate::widgets::kind_icon(a.kind)).text_color(theme.muted_foreground),
                 )
                 .into_any_element(),
             _ => div().size_full().into_any_element(),
@@ -569,19 +565,7 @@ impl MainView {
                         ),
                 )
             })
-            .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
-                this.click_tile(pos, ev.modifiers(), ev.click_count());
-                window.focus(&this.focus, cx);
-                cx.notify();
-            }))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, _, window, cx| {
-                    this.right_press_item(pos);
-                    window.focus(&this.focus, cx);
-                    cx.notify();
-                }),
-            )
+            .item_clicks(pos, cx)
             .into_any_element()
     }
 
@@ -597,81 +581,6 @@ impl MainView {
         // focused item there.
         self.scroll_focused_into_view_later = true;
         cx.notify();
-    }
-
-    /// Click, Ctrl+click, Shift+click selection (PLAN §6). A double-click
-    /// opens a photo in the viewer and a video in the system's player.
-    pub(crate) fn click_tile(&mut self, pos: usize, mods: Modifiers, clicks: usize) {
-        let Some(&idx) = self.visible.get(pos) else {
-            return;
-        };
-        self.focused = Some(idx);
-        self.preview_open = true;
-        self.clear_status();
-        if clicks >= 2 {
-            self.activate_focused();
-            return;
-        }
-        let key = self.assets()[idx].device_path();
-        if mods.shift
-            && let Some(anchor) = self.anchor
-        {
-            let (lo, hi) = (anchor.min(pos), anchor.max(pos));
-            if !mods.control {
-                self.selected.clear();
-            }
-            let keys: Vec<String> = self.visible[lo..=hi]
-                .iter()
-                .map(|&i| self.assets()[i].device_path())
-                .collect();
-            self.selected.extend(keys);
-        } else if mods.control {
-            if !self.selected.remove(&key) {
-                self.selected.insert(key);
-            }
-            self.anchor = Some(pos);
-        } else {
-            self.selected.clear();
-            self.selected.insert(key);
-            self.anchor = Some(pos);
-        }
-    }
-
-    /// Arrow-key navigation: moves the focused item by `delta` grid positions
-    /// (±1 for left/right, ±columns for up/down), selecting it, or extending
-    /// the selection from the anchor when `extend` (Shift) is held. Keeps the
-    /// item on screen.
-    pub(crate) fn move_cursor(&mut self, delta: isize, extend: bool) {
-        let len = self.visible.len();
-        if len == 0 {
-            return;
-        }
-        let current = self
-            .focused
-            .and_then(|i| self.visible.iter().position(|&v| v == i));
-        let pos = match current {
-            None => 0,
-            Some(p) => (p as isize + delta).clamp(0, len as isize - 1) as usize,
-        };
-        let idx = self.visible[pos];
-        self.focused = Some(idx);
-        self.preview_open = true;
-        self.clear_status();
-        if extend {
-            let anchor = self.anchor.or(current).unwrap_or(pos);
-            self.anchor = Some(anchor);
-            let (lo, hi) = (anchor.min(pos), anchor.max(pos));
-            let keys: Vec<String> = self.visible[lo..=hi]
-                .iter()
-                .map(|&i| self.assets()[i].device_path())
-                .collect();
-            self.selected = keys.into_iter().collect();
-        } else {
-            self.selected.clear();
-            self.selected.insert(self.assets()[idx].device_path());
-            self.anchor = Some(pos);
-        }
-        self.reveal(pos, false);
     }
 
     /// Copies the focused item (edited version if any) to a temp folder and

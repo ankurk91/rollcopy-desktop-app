@@ -408,7 +408,7 @@ impl MainView {
             .justify_center()
             .gap_3()
             .p_8()
-            .child(crate::viewer::big_icon(icon, theme.muted_foreground))
+            .child(crate::widgets::big_icon(icon, theme.muted_foreground))
             .child(
                 div()
                     .text_lg()

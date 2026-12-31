@@ -4,10 +4,12 @@
 //! - `toolbar.rs`, `sidebar.rs` (library tree, the phone), `guide.rs`
 //!   (connection guide), `library_bar.rs` (bar above the grid),
 //!   `grid.rs` / `list.rs` (centre pane), `preview.rs` (info pane),
-//!   `viewer.rs`, `transfers/` (copying: actions, dock, dialogs,
-//!   toolbar pieces, state)
-//! - `events.rs` (worker, queue and tray events), `filters.rs` (chips and
-//!   the visible items), `lifecycle.rs` (close and quit), `widgets.rs`
+//!   `viewer.rs` / `viewer/` (full-window viewer), `transfers/` (copying:
+//!   actions, dock, dialogs, toolbar pieces, state)
+//! - `events.rs` (worker, queue and tray events), `filters.rs` (counts and
+//!   the visible items; the rules are in rollcopy-library), `selection.rs`
+//!   (click and keyboard selection), `lifecycle.rs` (close and quit),
+//!   `widgets.rs` (small shared pieces)
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -148,23 +150,8 @@ pub struct MainView {
     /// Asset index shown in the preview pane.
     pub(crate) focused: Option<usize>,
     pub(crate) thumbs: HashMap<String, Thumb>,
-    /// Full-window viewer showing the focused item.
-    pub(crate) viewer_open: bool,
-    /// Viewer zoom (1 = fit the window), pan offset and the item they're for.
-    pub(crate) viewer_zoom: f32,
-    /// Largest useful zoom for the photo on screen (its own pixels, at
-    /// least 2×), worked out when it's drawn.
-    pub(crate) viewer_max_zoom: f32,
-    pub(crate) viewer_pan: (f32, f32),
-    pub(crate) viewer_for: Option<usize>,
-    /// Mouse position at the last move of a drag to pan.
-    pub(crate) viewer_drag: Option<Point<Pixels>>,
-    /// Details panel in the viewer (`i`).
-    pub(crate) viewer_info: bool,
-    /// Full-size photos for the viewer, by device path.
-    pub(crate) full: HashMap<String, crate::viewer::Full>,
-    /// Screen-sized and decoded viewer images.
-    pub(crate) viewer_images: crate::viewer::ViewerImages,
+    /// The full-window viewer.
+    pub(crate) viewer: crate::viewer::ViewerState,
     /// Hidden-album items the user chose to see this session, by device
     /// path. Others show blurred.
     pub(crate) revealed: HashSet<String>,
@@ -180,8 +167,6 @@ pub struct MainView {
     pub(crate) copied_for: Option<rollcopy_queue::Settings>,
     /// Bumped per copied-state scan; older scans' results are dropped.
     pub(crate) copied_gen: u64,
-    /// Pixel sizes of images shown in the viewer, read once per file.
-    pub(crate) image_dims: HashMap<PathBuf, Option<(u32, u32)>>,
     /// Items per filter chip for the current tree selection, cached so the
     /// header doesn't walk the whole library every frame.
     pub(crate) filter_counts: [usize; crate::filters::Filter::ALL.len()],
@@ -367,15 +352,7 @@ impl MainView {
             anchor: None,
             focused: None,
             thumbs: HashMap::new(),
-            viewer_open: false,
-            viewer_zoom: 1.,
-            viewer_max_zoom: 2.,
-            viewer_pan: (0., 0.),
-            viewer_for: None,
-            viewer_drag: None,
-            viewer_info: false,
-            full: HashMap::new(),
-            viewer_images: Default::default(),
+            viewer: Default::default(),
             revealed: HashSet::new(),
             list_view: saved_ui.list_view,
             albums_open: false,
@@ -383,7 +360,6 @@ impl MainView {
             list_row_w: 800.,
             copied_for: None,
             copied_gen: 0,
-            image_dims: HashMap::new(),
             filter_counts: [0; crate::filters::Filter::ALL.len()],
             sync_filter: SyncFilter::All,
             sync_counts: [0; 3],
@@ -489,15 +465,6 @@ impl MainView {
         cx.notify();
     }
 
-    pub(crate) fn select_all_visible(&mut self) {
-        let keys: Vec<String> = self
-            .visible
-            .iter()
-            .map(|&i| self.assets()[i].device_path())
-            .collect();
-        self.selected.extend(keys);
-    }
-
     pub(crate) fn clear_selection(
         &mut self,
         _: &ClearSelection,
@@ -510,8 +477,8 @@ impl MainView {
             cx.notify();
             return;
         }
-        if self.viewer_open {
-            self.viewer_open = false;
+        if self.viewer.open {
+            self.viewer.open = false;
             cx.notify();
             return;
         }
@@ -540,36 +507,6 @@ impl MainView {
             return false;
         }
         true
-    }
-
-    pub(crate) fn key_move(&mut self, delta: isize, extend: bool, cx: &mut Context<Self>) {
-        self.move_cursor(delta, extend);
-        cx.notify();
-    }
-
-    /// ↑ (`dir < 0`) or ↓, a row at a time; the viewer has its own keys.
-    fn key_move_rows(&mut self, dir: i32, extend: bool, cx: &mut Context<Self>) {
-        if !self.viewer_open {
-            let d = self.row_delta(dir);
-            self.key_move(d, extend, cx);
-        }
-    }
-
-    /// How far ↑ (`dir < 0`) or ↓ moves the focused item: one row in the
-    /// list; in the grid, to the same column of the next tile row, across
-    /// month headings. 0 at the top or bottom.
-    pub(crate) fn row_delta(&self, dir: i32) -> isize {
-        if self.list_view {
-            return dir as isize;
-        }
-        let Some(pos) = self
-            .focused
-            .and_then(|i| self.visible.iter().position(|&v| v == i))
-        else {
-            return dir as isize * self.cols.max(1) as isize;
-        };
-        crate::sections::vertical(&self.grid_rows, pos, dir)
-            .map_or(0, |t| t as isize - pos as isize)
     }
 
     pub(crate) fn resize_preview(
@@ -636,7 +573,7 @@ impl Render for MainView {
         let toolbar = self.render_toolbar(window, cx);
         // The preview pane and viewer need the focused item's thumbnail even
         // when the grid didn't ask for it (list view loads none).
-        if (self.preview_open || self.viewer_open)
+        if (self.preview_open || self.viewer.open)
             && let Some(idx) = self.focused
         {
             self.request_thumbs_for(&[idx]);
@@ -682,21 +619,21 @@ impl Render for MainView {
                 }))
                 // In the viewer the zoom keys zoom the photo, not the grid.
                 .on_action(cx.listener(|this, _: &ZoomIn, _, cx| {
-                    if this.viewer_open {
+                    if this.viewer.open {
                         this.zoom_viewer(1.25, cx)
                     } else {
                         this.zoom(1, cx)
                     }
                 }))
                 .on_action(cx.listener(|this, _: &ZoomOut, _, cx| {
-                    if this.viewer_open {
+                    if this.viewer.open {
                         this.zoom_viewer(0.8, cx)
                     } else {
                         this.zoom(-1, cx)
                     }
                 }))
                 .on_action(cx.listener(|this, _: &ZoomReset, _, cx| {
-                    if this.viewer_open {
+                    if this.viewer.open {
                         this.reset_viewer_zoom();
                         cx.notify();
                     } else {
@@ -704,8 +641,8 @@ impl Render for MainView {
                     }
                 }))
                 .on_action(cx.listener(|this, _: &ToggleInfo, _, cx| {
-                    if this.viewer_open {
-                        this.viewer_info = !this.viewer_info;
+                    if this.viewer.open {
+                        this.viewer.info = !this.viewer.info;
                     } else {
                         this.set_info_open(!this.preview_open);
                     }

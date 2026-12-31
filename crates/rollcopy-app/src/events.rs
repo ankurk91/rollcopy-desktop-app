@@ -22,11 +22,14 @@ impl MainView {
                     Ok(p) => crate::viewer::Full::Ready(p),
                     Err(e) => crate::viewer::Full::Failed(e),
                 };
-                self.full.insert(key, state);
+                self.viewer.full.insert(key, state);
             }
             Event::FullImageDropped { key } => {
-                if matches!(self.full.get(&key), Some(crate::viewer::Full::Pending)) {
-                    self.full.remove(&key);
+                if matches!(
+                    self.viewer.full.get(&key),
+                    Some(crate::viewer::Full::Pending)
+                ) {
+                    self.viewer.full.remove(&key);
                 }
             }
             Event::Tray(action) => self.on_tray_action(action, window, cx),
@@ -241,7 +244,7 @@ impl MainView {
         self.revealed.clear();
         for key in keys {
             self.thumbs.remove(&key);
-            self.full.remove(&key);
+            self.viewer.full.remove(&key);
         }
         if files.is_empty() {
             return;

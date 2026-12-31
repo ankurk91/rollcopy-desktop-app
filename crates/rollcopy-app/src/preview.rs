@@ -180,11 +180,7 @@ impl MainView {
                 btn("open-focused")
                     .small()
                     .outline()
-                    .icon(if a.kind == MediaKind::Video {
-                        IconName::Video
-                    } else {
-                        IconName::Image
-                    })
+                    .icon(crate::widgets::kind_icon(a.kind))
                     .label("Open")
                     .tooltip("Copy to a temporary folder and open with the system app")
                     .on_click(cx.listener(|this, _, _, cx| {

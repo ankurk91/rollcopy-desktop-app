@@ -34,6 +34,7 @@ mod prefs_window;
 mod preview;
 mod report;
 mod sections;
+mod selection;
 mod sidebar;
 mod status_bar;
 mod theme;

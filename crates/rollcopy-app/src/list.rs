@@ -9,6 +9,7 @@ use gpui_kit::*;
 use rollcopy_library::MediaKind;
 
 use crate::columns::{LIBRARY, ResizeColumn, TRANSFERS, TableKind};
+use crate::selection::ItemClicks as _;
 use crate::view::MainView;
 
 pub(crate) const ROW_H: f32 = 32.;
@@ -109,13 +110,9 @@ impl MainView {
                     .child(if selected { "✓" } else { "" }),
             )
             .child(
-                Icon::new(if a.kind == MediaKind::Video {
-                    IconName::Video
-                } else {
-                    IconName::Image
-                })
-                .small()
-                .text_color(muted),
+                Icon::new(crate::widgets::kind_icon(a.kind))
+                    .small()
+                    .text_color(muted),
             )
             .when(self.is_copied(&key), |d| {
                 d.child(
@@ -151,19 +148,7 @@ impl MainView {
             .when(selected, |d| d.bg(theme.accent))
             .when(!selected, |d| d.hover(|s| s.bg(theme.muted)))
             .when(a.trashed, |d| d.text_color(muted))
-            .on_click(cx.listener(move |this, ev: &ClickEvent, window, cx| {
-                this.click_tile(pos, ev.modifiers(), ev.click_count());
-                window.focus(&this.focus, cx);
-                cx.notify();
-            }))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, _, window, cx| {
-                    this.right_press_item(pos);
-                    window.focus(&this.focus, cx);
-                    cx.notify();
-                }),
-            )
+            .item_clicks(pos, cx)
             .into_any_element()
     }
 }
