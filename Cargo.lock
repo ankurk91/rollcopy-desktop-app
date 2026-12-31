@@ -6372,6 +6372,7 @@ dependencies = [
  "sysinfo",
  "tempfile",
  "tokio",
+ "winapi-util",
 ]
 
 [[package]]

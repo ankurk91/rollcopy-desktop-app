@@ -54,6 +54,8 @@ pub fn precise_times(path: &Path) -> bool {
 }
 
 /// The disk (device id) holding `path`, or its nearest existing parent.
+/// On Windows the volume serial number, so jobs on one drive (the cache
+/// and Pictures are both on C: as a rule) share its free space (audit #4).
 pub fn device(path: &Path) -> Option<u64> {
     let existing = path.ancestors().find(|p| p.exists())?;
     #[cfg(unix)]
@@ -61,7 +63,14 @@ pub fn device(path: &Path) -> Option<u64> {
         use std::os::unix::fs::MetadataExt as _;
         std::fs::metadata(existing).ok().map(|m| m.dev())
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        let handle = winapi_util::Handle::from_path_any(existing).ok()?;
+        winapi_util::file::information(&handle)
+            .ok()
+            .map(|info| info.volume_serial_number())
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = existing;
         None
@@ -87,6 +96,15 @@ mod tests {
         let deep = dir.path().join("2026/11/images/IMG_0001.JPG");
         let free = available(&deep).unwrap();
         assert!(free > 0);
+    }
+
+    /// A folder that doesn't exist yet is on its parent's disk.
+    #[test]
+    fn folders_on_one_disk_share_a_device() {
+        let dir = tempfile::tempdir().unwrap();
+        let d = device(dir.path());
+        assert!(d.is_some());
+        assert_eq!(device(&dir.path().join("2026/11/videos")), d);
     }
 
     #[cfg(target_os = "linux")]
