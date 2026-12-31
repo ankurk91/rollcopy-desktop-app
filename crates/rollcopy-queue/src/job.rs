@@ -437,7 +437,7 @@ fn sync_parent(path: &Path) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     let _ = path;
 }
 

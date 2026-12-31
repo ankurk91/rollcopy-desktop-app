@@ -16,7 +16,7 @@ thiserror = "2"
 
 # HEIC decoder: libheif on Linux, heifer (pure Rust, no C toolchain) on
 # Windows (GitHub issue #2). Pinned exactly: both are young or fast-moving.
-[target.'cfg(not(unix))'.dependencies]
+[target.'cfg(windows)'.dependencies]
 heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
 
 [target.'cfg(unix)'.dependencies]

@@ -31,7 +31,7 @@ pub fn use_socket(path: PathBuf) -> bool {
 pub fn relayed() -> bool {
     #[cfg(unix)]
     return SOCKET.get().is_some();
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     false
 }
 

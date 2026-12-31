@@ -33,7 +33,7 @@ const CREDITS: &[(&str, &str)] = &[
     ("FFmpeg (run as a separate program)", "LGPL/GPL"),
     ("Lucide icons", "ISC/MIT"),
 ];
-#[cfg(not(unix))]
+#[cfg(windows)]
 const CREDITS: &[(&str, &str)] = &[
     ("gpui, gpui-kit, gpui-component", "Apache-2.0"),
     ("idevice", "MIT"),

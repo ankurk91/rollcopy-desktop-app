@@ -26,11 +26,11 @@ pub struct JpegInfo {
 
 // The decoder: libheif on Linux, heifer (pure Rust) on Windows (GitHub
 // issue #2). Linux test builds compile heifer too, so its tests run here.
-#[cfg(any(not(unix), test))]
+#[cfg(any(windows, test))]
 mod heifer_decoder;
 #[cfg(unix)]
 mod libheif;
-#[cfg(not(unix))]
+#[cfg(windows)]
 pub(crate) use heifer_decoder::decode_heic;
 #[cfg(unix)]
 pub(crate) use libheif::decode_heic;
