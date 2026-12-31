@@ -10,4 +10,4 @@ mod toolbar;
 
 pub(crate) use state::*;
 // Shared between the files of this module only.
-use state::{PANEL_CHROME_H, ROW_H, spawn_open, tilde};
+use state::{PANEL_CHROME_H, ROW_H, tilde};

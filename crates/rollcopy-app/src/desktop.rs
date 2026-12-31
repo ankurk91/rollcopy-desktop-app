@@ -26,10 +26,11 @@ pub(crate) fn opener_arg(path: &Path) -> std::ffi::OsString {
 pub(crate) const OPENER_EXIT_CODE_MEANS_SOMETHING: bool = !cfg!(windows);
 
 /// Opens the file manager at `file`'s folder, with the file selected where
-/// that works well (`org.freedesktop.FileManager1.ShowItems`: Nautilus,
-/// Dolphin…). Nemo (Linux Mint) answers ShowItems by starting `nemo <file>`,
-/// which took a long time to show a window, so with Nemo the folder is
-/// simply opened. Doesn't block.
+/// that works well. Windows: Explorer `/select`. Linux:
+/// `org.freedesktop.FileManager1.ShowItems` (Nautilus, Dolphin…); Nemo
+/// (Linux Mint) answers ShowItems by starting `nemo <file>`, which took a
+/// long time to show a window, so with Nemo the folder is simply opened.
+/// Doesn't block.
 pub fn show_in_folder(file: &Path) {
     let file = file.to_path_buf();
     std::thread::spawn(move || show_in_folder_now(&file));
@@ -56,14 +57,14 @@ fn show_in_folder_now(file: &Path) {
         if let Err(e) = portal_open_directory(file) {
             crate::applog!("show in folder: portal failed ({e}); opening the folder");
             if let Some(dir) = file.parent() {
-                let _ = std::process::Command::new("xdg-open").arg(dir).status();
+                open_now(dir);
             }
         }
         return;
     }
     let selected = !file_manager_is_nemo() && show_items(file);
     if !selected && let Some(dir) = file.parent() {
-        let _ = std::process::Command::new("xdg-open").arg(dir).status();
+        open_now(dir);
     }
 }
 
@@ -124,14 +125,19 @@ fn file_manager_is_nemo() -> bool {
         .is_some_and(|comm| comm.trim().starts_with("nemo"))
 }
 
-/// Opens a folder in the file manager. Doesn't block.
-pub fn open_folder(dir: &Path) {
-    let dir = dir.to_path_buf();
-    std::thread::spawn(move || {
-        let _ = std::process::Command::new(OPENER)
-            .arg(opener_arg(&dir))
-            .status();
-    });
+/// Opens a file with its default app, or a folder in the file manager.
+/// Doesn't block: the opener is waited for on a thread, so it doesn't linger
+/// as a zombie.
+pub fn open(path: &Path) {
+    let path = path.to_path_buf();
+    std::thread::spawn(move || open_now(&path));
+}
+
+/// [`open`], waiting for [`OPENER`] to exit.
+fn open_now(path: &Path) {
+    let _ = std::process::Command::new(OPENER)
+        .arg(opener_arg(path))
+        .status();
 }
 
 #[cfg(unix)]
@@ -156,7 +162,7 @@ fn show_items(file: &Path) -> bool {
 /// allow (spaces, `#`, `%`, non-ASCII…). Commas would end a dbus-send
 /// array item, so they're encoded too.
 #[cfg(unix)]
-pub(crate) fn file_uri(path: &Path) -> String {
+fn file_uri(path: &Path) -> String {
     let mut out = String::from("file://");
     for b in path.to_string_lossy().bytes() {
         match b {

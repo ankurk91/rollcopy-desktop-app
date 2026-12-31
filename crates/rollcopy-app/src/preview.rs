@@ -1,8 +1,9 @@
 //! Right pane: preview and info for the focused item (PLAN §6).
 //!
 //! The preview uses iOS's own 480×360 / 640×360 thumbnail, which is sharper
-//! than the 300 px pane needs. Full-resolution viewing goes through "Open",
-//! which hands the original (or edited version) to the system viewer.
+//! than the 300 px pane needs. Full-resolution photos are in the viewer
+//! (`viewer.rs`); "Open" hands the original (or edited version) to the
+//! system's app.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
@@ -15,6 +16,7 @@ use rollcopy_library::{Asset, MediaKind};
 
 use gpui_kit::component::resizable::{HandleEdge, resize_handle};
 
+use crate::format::human_size;
 use crate::view::{MainView, ResizePreview, Thumb, btn, muted, section_label};
 
 impl MainView {
@@ -224,7 +226,7 @@ impl MainView {
 
 impl MainView {
     /// Where the item's copy is, relative to the Save-to folder, if it's there.
-    fn copied_to(&self, a: &Asset) -> Option<String> {
+    pub(crate) fn copied_to(&self, a: &Asset) -> Option<String> {
         let settings = self.copy_settings()?;
         let dest = self.in_dest.get(&a.device_path())?.clone()?;
         Some(
@@ -252,7 +254,7 @@ fn source_label(a: &Asset) -> Option<String> {
 /// "Video · 0:12", "Live Photo", "Photo".
 fn kind_label(a: &Asset) -> String {
     match (a.kind, a.duration_secs) {
-        (MediaKind::Video, Some(s)) => format!("Video · {}:{:02}", s as u64 / 60, s as u64 % 60),
+        (MediaKind::Video, Some(s)) => format!("Video · {}", crate::format::clock(s)),
         (MediaKind::Video, None) => "Video".to_owned(),
         (MediaKind::Photo, _) if a.live_photo => "Live Photo".to_owned(),
         (MediaKind::Photo, _) => "Photo".to_owned(),
@@ -281,7 +283,7 @@ pub(crate) fn info_rows(
         } else {
             String::new()
         };
-        details.push(("Taken", format!("{}{zone}", d.format("%-d %b %Y %H:%M"))));
+        details.push(("Taken", format!("{}{zone}", d.format(crate::format::TAKEN))));
     }
     if let (Some(w), Some(h)) = (a.width, a.height) {
         details.push(("Resolution", format!("{w} × {h}")));
@@ -441,20 +443,9 @@ pub(crate) fn google_maps_url(lat: f64, lon: f64) -> String {
     format!("https://www.google.com/maps/search/?api=1&query={lat:.6},{lon:.6}")
 }
 
-fn human_size(bytes: u64) -> String {
-    let b = bytes as f64;
-    if b >= 1e9 {
-        format!("{:.2} GB", b / 1e9)
-    } else if b >= 1e6 {
-        format!("{:.1} MB", b / 1e6)
-    } else {
-        format!("{:.0} KB", (b / 1e3).max(1.))
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{google_maps_url, human_size};
+    use super::google_maps_url;
 
     #[test]
     fn maps_link() {
@@ -466,13 +457,5 @@ mod tests {
             google_maps_url(-33.86, 151.21),
             "https://www.google.com/maps/search/?api=1&query=-33.860000,151.210000"
         );
-    }
-
-    #[test]
-    fn sizes() {
-        assert_eq!(human_size(23_600_000), "23.6 MB");
-        assert_eq!(human_size(661_115), "661 KB");
-        assert_eq!(human_size(12), "1 KB");
-        assert_eq!(human_size(2_500_000_000), "2.50 GB");
     }
 }

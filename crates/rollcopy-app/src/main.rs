@@ -15,6 +15,7 @@ mod flatpak;
 #[cfg(not(unix))]
 #[path = "flatpak_none.rs"]
 mod flatpak;
+mod format;
 mod grid;
 mod guide;
 mod icons;

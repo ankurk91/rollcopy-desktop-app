@@ -97,8 +97,11 @@ impl MainView {
                     let n = library.assets.len() as isize - self.assets().len() as isize;
                     self.say(match n {
                         0 => "Up to date".to_owned(),
-                        n if n > 0 => format!("{n} new item{}", if n == 1 { "" } else { "s" }),
-                        n => format!("{} item{} removed", -n, if n == -1 { "" } else { "s" }),
+                        n if n > 0 => crate::format::plural(n.unsigned_abs(), "new item"),
+                        n => format!(
+                            "{} removed",
+                            crate::format::plural(n.unsigned_abs(), "item")
+                        ),
                     });
                 } else {
                     self.expanded.clear();

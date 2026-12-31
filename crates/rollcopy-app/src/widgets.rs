@@ -80,3 +80,19 @@ pub(crate) fn window_frame() -> gpui_kit::component::WindowBorder {
         .shadow_size(px(0.))
         .resize_hit_size(px(6.))
 }
+
+/// A dialog: `card` centred over a dimmed window. Clicks on the backdrop
+/// are swallowed, so the view behind doesn't react.
+pub(crate) fn overlay(id: &'static str, card: AnyElement) -> AnyElement {
+    div()
+        .id(id)
+        .absolute()
+        .inset_0()
+        .bg(hsla(0., 0., 0., 0.45))
+        .flex()
+        .items_center()
+        .justify_center()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(card)
+        .into_any_element()
+}

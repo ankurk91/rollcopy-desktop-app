@@ -103,7 +103,7 @@ impl MainView {
                         })),
                 ),
             );
-        Some(crate::about::overlay(
+        Some(crate::widgets::overlay(
             "welcome-backdrop",
             card.into_any_element(),
         ))
