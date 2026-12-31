@@ -100,13 +100,18 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 ## Conversion
 
-- **HEIC:** Ubuntu 24.04's libheif 1.17 failed on some iPhone HEICs; libheif 1.23 is built in through
-  `libheif-rs`'s `embedded-libheif` (statically linked, uses the system libde265; building it needs
-  `cmake` and `libnuma-dev`). EXIF orientation is reset to 1 because libheif already rotates the
-  pixels; the Display P3 ICC profile is kept or colours look washed out.
-- **Release .deb hygiene:** a local build picks up whatever codec `-dev` packages are installed
-  (x265, aom, dav1d…) and the .deb then depends on them. CI has none. For a clean local .deb, build with
-  a CMake toolchain file that sets `CMAKE_DISABLE_FIND_PACKAGE_<X> TRUE` for the extra codecs.
+- **HEIC: heifer** (pure Rust, `forbid(unsafe_code)`, MIT or Apache-2.0), pinned exactly, on Linux
+  and Windows. Linux used libheif 1.23 (bundled through `libheif-rs`; Ubuntu 24.04's 1.17 failed on
+  some iPhone HEICs) until heifer matched it: no C code to keep patched, no cmake or libde265 in the
+  build, about 5× faster. Checked on a whole iPhone 15 camera roll (originals and edits) and 43 public samples
+  (iPhone X to 17 Pro Max, 48 MP, all 8 orientations, screenshots with alpha): all decoded, same size
+  and rotation, ICC and EXIF byte for byte equal, and brightness equal (BT.601 luma PSNR ≥ 55 dB), so
+  the HEVC pictures match. Colour differs at sharp edges (RGB PSNR 36–58 dB), where each fills in the
+  half-resolution colour planes its own way; not visible at 3× zoom. A cut-off file is an error, never a
+  panic. Not yet seen: a 10-bit HEIC. The comparison test (`heifer_matches_libheif_on_real_photos`, with
+  libheif as an optional dependency) is in git history, for a heifer upgrade that needs checking again.
+- EXIF orientation is reset to 1 because heifer already rotates the pixels; the Display P3 ICC profile is
+  kept or colours look washed out.
 - **iPhone video is HDR:** HEVC Main 10, HLG, BT.2020, Dolby Vision 8.4. The default is a lossless
   remux (`-c copy -tag:v hvc1`, video + audio only), which drops the Dolby Vision box and keeps HLG.
   Celluloid/mpv may show it black and white; VLC, Android and iPhone play it fine.
@@ -203,15 +208,10 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   ffmpeg so the video tests run.
 - `rust-version` is 1.100, the oldest tested: gpui uses `drop_guard`, which Rust 1.98 still calls unstable
   (checked 2026-12-30). Builds use current stable.
-- The bundled libheif's cmake build uses every codec it finds: CI installs only `libde265-dev`, but a
-  machine with `libaom-dev`, `libdav1d-dev`, `libx265-dev`, … links those too. Release binaries built
-  locally then need extra libraries the published ones don't; build packages in CI.
 - One crypto library: `ring`. idevice uses it for pairing TLS, and ureq (update check) gets ring's
   provider in `update.rs`, since ureq 3.6 defaults to aws-lc-rs (C, cmake). rustls 0.23.48 deprecated
   ring's provider (no post-quantum key exchange); if a later rustls drops it, idevice and ureq move
   to aws-lc-rs together. Check `cargo tree -i aws-lc-rs` is empty after updates.
-- Before each release, `cargo update` (or at least `-p libheif-sys`): 0.10.0 shipped libheif 1.23.1
-  while 1.23.2–1.23.7 had fixed critical heap overflows.
 - Actions use major-version tags. Dependabot opens security fixes only (2026-12-16): version updates
   are off, because updates are tested locally (zbus 6 came as a grouped PR that didn't build and would
   have broken the Flatpak on hosts with `xdg-dbus-proxy` < 0.1.6). Security updates are a repository
@@ -220,11 +220,9 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   provenance, creates a **draft**). The draft is published by hand; "Check for updates" only sees
   published releases. Bump the version in Cargo.toml, README install commands and the AppStream
   metainfo `<releases>`.
-- Before each release, check for libheif security fixes (github.com/strukturag/libheif releases and
-  CVEs). It is bundled (`embedded-libheif`, statically linked), so neither Ubuntu's security updates nor
-  Dependabot's advisories (which cover crates, not libheif's C code) reach it. It decodes HEICs other people sent (WhatsApp,
-  AirDrop). If there's a fix, bump libheif-rs and its `v1_xx` feature (review S1). ffmpeg and libde265
-  come from the system and get distro updates.
+- Before each release, check heifer's releases for fixes (it decodes HEICs other people sent: WhatsApp,
+  AirDrop). It's pinned exactly, so a fix needs a bump; convert a month of real photos with the new
+  version before releasing it. ffmpeg comes from the system and gets distro updates.
 - FlatPark picks up each published release by itself (it needs `rollcopy-<version>-x86_64.tar.gz` in the release);
   see FLATPAK.md "Releases". Only a changed tarball layout needs a FlatPark PR first.
 - AppImage: appimagetool only reads `*.appdata.xml`, so the metainfo is copied under that name.
@@ -272,13 +270,6 @@ Windows 11 VM with USB passthrough.
   not Rollcopy's theme; following the app theme means drawing the title bar ourselves.
 - **A path through a file reads as "not found" on Windows** (Linux: "not a directory"), so a file in
   the place of a year folder fails at the write instead of the name check.
-- **HEIC: heifer** (pure Rust, `forbid(unsafe_code)`, MIT or Apache-2.0), pinned exactly; Linux keeps
-  libheif. Checked against libheif on a sample of real iPhone photos (originals and edits, all 8-bit
-  grids, portrait and landscape): every one decoded, same size and rotation, ICC and EXIF byte for byte
-  equal, about 3.4× faster. Pixels differ by PSNR 41–58 dB, as much as libheif's own bilinear and
-  nearest-neighbour chroma upsampling differ from each other, so the HEVC decoding matches and only the
-  chroma filter differs. Linux tests run the heifer module too; `heifer_matches_libheif_on_real_photos`
-  (ignored, `ROLLCOPY_HEIC_DIR`) repeats the check. Not yet seen: 10-bit/HDR-only files, broken files.
 - **Windows-only paths:** tray with `tray-icon` (must live on gpui's main
   thread, which runs the message loop; colour from the taskbar's `SystemUsesLightTheme`, not the app
   theme), toasts with `tauri-winrt-notification` (under Rollcopy's AppUserModelID when installed,

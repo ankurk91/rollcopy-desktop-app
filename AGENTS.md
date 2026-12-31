@@ -14,7 +14,7 @@ in [docs/NOTES.md](docs/NOTES.md). Read both first.
 crates/rollcopy-device   usbmuxd (Linux) or Apple Mobile Device Service (Windows), lockdown, AFC:
                          listing, pairing, device info, read-only file access
 crates/rollcopy-library  Photos.sqlite reader, DCIM fallback, item model, filters, search, sort
-crates/rollcopy-convert  HEIC→JPG (libheif on Linux, heifer on Windows), MOV→MP4 (ffmpeg), checks
+crates/rollcopy-convert  HEIC→JPG (heifer), MOV→MP4 (ffmpeg), checks
 crates/rollcopy-queue    copy jobs, conflicts, retry, failure history
 crates/rollcopy-app      gpui UI, tray, preferences (binary: rollcopy)
 crates/rollcopy-cli      headless CLI for testing the crates above
