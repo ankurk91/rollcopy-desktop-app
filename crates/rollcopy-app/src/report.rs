@@ -112,11 +112,7 @@ impl DebugInfo {
             self.phone,
             home_relative(
                 &crate::paths::app_dirs().log(),
-                // Windows has no HOME; its home folder is USERPROFILE.
-                std::env::var_os("HOME")
-                    .or_else(|| std::env::var_os("USERPROFILE"))
-                    .as_deref()
-                    .map(std::path::Path::new)
+                crate::paths::home_dir().as_deref()
             )
         )
     }

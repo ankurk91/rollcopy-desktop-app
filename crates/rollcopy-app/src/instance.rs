@@ -16,6 +16,11 @@ use std::path::Path;
 
 #[cfg(unix)]
 pub use dbus::{activate_running, serve};
+
+/// A second launch asks the first to show itself this many times, this far
+/// apart (5 s in all), as the first may still be starting up.
+const ACTIVATE_TRIES: usize = 20;
+const ACTIVATE_GAP: std::time::Duration = std::time::Duration::from_millis(250);
 #[cfg(windows)]
 pub use local_port::{activate_running, serve};
 
@@ -72,7 +77,6 @@ pub fn lock(dir: &Path) -> Lock {
 mod dbus {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
-    use std::time::Duration;
 
     use zbus::zvariant::{OwnedValue as OwnedVariant, Value as Variant};
 
@@ -96,7 +100,7 @@ mod dbus {
                 .await
                 .map_err(|e| e.to_string())?;
             let mut last = String::new();
-            for _ in 0..20 {
+            for _ in 0..super::ACTIVATE_TRIES {
                 let platform_data: HashMap<&str, Variant<'_>> = HashMap::new();
                 match conn
                     .call_method(
@@ -111,7 +115,7 @@ mod dbus {
                     Ok(_) => return Ok(()),
                     Err(e) => last = e.to_string(),
                 }
-                tokio::time::sleep(Duration::from_millis(250)).await;
+                tokio::time::sleep(super::ACTIVATE_GAP).await;
             }
             Err(last)
         })
@@ -178,7 +182,7 @@ mod local_port {
     /// starting up (no port file yet), so this tries for a few seconds.
     pub fn activate_running(state_dir: &Path) -> Result<(), String> {
         let mut last = String::from("no port file");
-        for _ in 0..20 {
+        for _ in 0..super::ACTIVATE_TRIES {
             match std::fs::read_to_string(state_dir.join(PORT_FILE)) {
                 Ok(text) => match text.trim().parse::<u16>() {
                     Ok(port) => {
@@ -194,7 +198,7 @@ mod local_port {
                 },
                 Err(e) => last = e.to_string(),
             }
-            std::thread::sleep(Duration::from_millis(250));
+            std::thread::sleep(super::ACTIVATE_GAP);
         }
         Err(last)
     }

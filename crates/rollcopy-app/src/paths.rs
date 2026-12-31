@@ -41,6 +41,11 @@ impl AppDirs {
 
 /// The app's directories (XDG locations on Linux, the known folders on
 /// Windows; a temp folder if there is no home).
+/// The user's home folder (`$HOME`; Windows: the profile folder).
+pub fn home_dir() -> Option<PathBuf> {
+    directories::BaseDirs::new().map(|b| b.home_dir().to_path_buf())
+}
+
 pub fn app_dirs() -> &'static AppDirs {
     static DIRS: OnceLock<AppDirs> = OnceLock::new();
     DIRS.get_or_init(

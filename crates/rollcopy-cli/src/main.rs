@@ -92,12 +92,17 @@ fn take_flag(args: &mut Vec<String>, name: &str) -> Option<String> {
     (i < args.len()).then(|| args.remove(i))
 }
 
+/// What to check when the phone service doesn't answer.
+#[cfg(unix)]
+const PHONE_SERVICE_HINT: &str =
+    "plug in your iPhone with a cable (if it is plugged in, check that usbmuxd is installed)";
+#[cfg(windows)]
+const PHONE_SERVICE_HINT: &str = "open the Apple Devices app (or iTunes); if it is not installed, get it from the Microsoft Store";
+
 /// The connection guide's "next step" for each state (PLAN §5).
 fn hint(e: &DeviceError) -> Option<&'static str> {
     Some(match e {
-        DeviceError::PhoneServiceUnavailable(_) => {
-            "plug in your iPhone with a cable (if it is plugged in, check that usbmuxd is installed)"
-        }
+        DeviceError::PhoneServiceUnavailable(_) => PHONE_SERVICE_HINT,
         DeviceError::NotConnected => "plug in your iPhone with a cable; try another cable or port",
         DeviceError::NotPaired | DeviceError::StalePairing => {
             "unlock your iPhone and tap Trust, then enter your passcode (`rollcopy-cli watch` asks again)"

@@ -164,7 +164,7 @@ impl MainView {
         let history = self.paths.history();
         let dir = directories::UserDirs::new()
             .and_then(|u| u.download_dir().map(Path::to_path_buf))
-            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+            .or_else(crate::paths::home_dir)
             .unwrap_or_else(|| PathBuf::from("."));
         let rx = cx.prompt_for_new_path(&dir, Some("rollcopy-errors.csv"));
         cx.spawn(async move |this, cx| {

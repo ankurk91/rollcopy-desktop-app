@@ -190,7 +190,7 @@ fn workers_for(pref: u8, cpu_threads: usize) -> usize {
 pub fn default_base_folder() -> PathBuf {
     directories::UserDirs::new()
         .and_then(|u| u.picture_dir().map(Path::to_path_buf))
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Pictures")))
+        .or_else(|| crate::paths::home_dir().map(|h| h.join("Pictures")))
         .unwrap_or_else(|| PathBuf::from("."))
         .join("Rollcopy")
 }
