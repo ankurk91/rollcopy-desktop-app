@@ -47,7 +47,7 @@
   <screenshots>
     <screenshot type="default">
       <caption>The library by year and month, with filters and the info pane</caption>
-      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.13.0/.github/screenshot.jpg</image>
+      <image>https://raw.githubusercontent.com/ankurk91/rollcopy-desktop-app/v0.14.0/.github/screenshot.jpg</image>
     </screenshot>
   </screenshots>
   <categories>
@@ -77,6 +77,14 @@
   </branding>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.14.0" date="2026-12-31">
+      <description>
+        <ul>
+          <li>Linux: HEIC photos convert about five times faster, with the same decoder as on Windows built into Rollcopy (libheif is no longer needed)</li>
+          <li>Updated libraries, including the iPhone connection and the SQLite reader for the Photos library</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-12-31">
       <description>
         <ul>

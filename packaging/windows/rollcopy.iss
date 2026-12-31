@@ -1,6 +1,6 @@
 ; Rollcopy installer for Windows (Inno Setup 7; release.yml pins the version).
 ;
-;   iscc /DAppVersion=0.13.0 packaging\windows\rollcopy.iss
+;   iscc /DAppVersion=0.14.0 packaging\windows\rollcopy.iss
 ;
 ; Needs target\release\rollcopy.exe (cargo build --release -p rollcopy-app).
 ; Writes dist\rollcopy-<version>-windows-x86_64-setup.exe.

@@ -138,20 +138,20 @@ Or download the latest `.deb`, `.AppImage` or portable `.tar.gz` from
 **.deb** (installs `usbmuxd` and `ffmpeg` if needed):
 
 ```sh
-sudo apt install ./rollcopy_0.13.0-1_amd64.deb
+sudo apt install ./rollcopy_0.14.0-1_amd64.deb
 ```
 
 **AppImage** (install `usbmuxd` and `ffmpeg` first, see Requirements):
 
 ```sh
-chmod +x Rollcopy-0.13.0-x86_64.AppImage
-./Rollcopy-0.13.0-x86_64.AppImage
+chmod +x Rollcopy-0.14.0-x86_64.AppImage
+./Rollcopy-0.14.0-x86_64.AppImage
 ```
 
 **Portable tarball** (any 64-bit distribution with glibc 2.39 or newer; bundles ffmpeg, needs `usbmuxd`):
 
 ```sh
-tar -xzf rollcopy-0.13.0-x86_64.tar.gz
+tar -xzf rollcopy-0.14.0-x86_64.tar.gz
 ./rollcopy/usr/bin/rollcopy
 ```
 

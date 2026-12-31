@@ -2,7 +2,7 @@
 
 > Plug in your iPhone, pick photos and videos, and get Android/PC-friendly files on your laptop.
 
-Status: **v0.13.0** (2026-12-31), released as `.deb`, AppImage and a portable tarball (also on FlatPark), and
+Status: **v0.14.0** (2026-12-31), released as `.deb`, AppImage and a portable tarball (also on FlatPark), and
 for Windows as an installer and a zip.
 This file is the current design and its decisions. How things were found, and the gotchas, are in
 [NOTES.md](NOTES.md); Flatpak details are in [FLATPAK.md](FLATPAK.md).

@@ -6194,7 +6194,7 @@ dependencies = [
 
 [[package]]
 name = "rollcopy-app"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "async-channel",
  "chrono",
@@ -6228,7 +6228,7 @@ dependencies = [
 
 [[package]]
 name = "rollcopy-cli"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "rollcopy-convert",
  "rollcopy-device",
@@ -6239,7 +6239,7 @@ dependencies = [
 
 [[package]]
 name = "rollcopy-convert"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "heifer",
  "image",
@@ -6250,7 +6250,7 @@ dependencies = [
 
 [[package]]
 name = "rollcopy-device"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "chrono",
  "idevice",
@@ -6263,7 +6263,7 @@ dependencies = [
 
 [[package]]
 name = "rollcopy-library"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "chrono",
  "plist",
@@ -6276,7 +6276,7 @@ dependencies = [
 
 [[package]]
 name = "rollcopy-queue"
-version = "0.13.0"
+version = "0.14.0"
 dependencies = [
  "chrono",
  "fs4",
