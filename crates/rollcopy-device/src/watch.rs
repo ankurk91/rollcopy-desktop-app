@@ -1,8 +1,8 @@
 //! Connection guide state machine (PLAN §5), headless.
 //!
-//! [`watch`] polls usbmuxd once a second and reports a [`Phase`] whenever the
-//! "one clear next step" for the user changes. It follows the first phone
-//! usbmuxd lists; v1 handles one phone at a time.
+//! [`watch`] polls the phone service once a second and reports a [`Phase`]
+//! whenever the "one clear next step" for the user changes. It follows the
+//! first phone the service lists; v1 handles one phone at a time.
 
 use std::time::{Duration, Instant};
 
@@ -24,12 +24,14 @@ const FLAKY_WITHIN: Duration = Duration::from_secs(5);
 /// usbmuxd 1.1+ pairs by itself when a phone without a record is plugged in
 /// (it shows the Trust dialog and saves the record). Give it this long before
 /// sending our own request, so the user never gets two requests at once
-/// (seen 2026-11-12: both ran, ours lost the race to save).
-const USBMUXD_PAIRING_WAIT: Duration = Duration::from_secs(20);
+/// (seen 2026-11-12: both ran, ours lost the race to save). The wait runs on
+/// Windows too; whether Apple Mobile Device Service also asks by itself
+/// isn't known, and waiting costs nothing when it doesn't.
+const SERVICE_PAIRING_WAIT: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoDeviceHint {
-    /// The kernel sees an Apple USB device but usbmuxd doesn't list it.
+    /// The kernel sees an Apple USB device but usbmuxd doesn't list it (Linux).
     AppleUsbNotListed,
     /// A phone attached and dropped again within a few seconds.
     Flaky,
@@ -38,8 +40,9 @@ pub enum NoDeviceHint {
 /// What the connection guide should show.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Phase {
-    /// The usbmuxd program is not installed.
-    UsbmuxdMissing,
+    /// The phone service isn't there: usbmuxd isn't installed (Linux), or
+    /// Apple Mobile Device Service isn't installed or running (Windows).
+    PhoneServiceMissing,
     /// "Plug in your iPhone with a cable", plus an optional hint.
     NoDevice { hint: Option<NoDeviceHint> },
     /// A phone is listed; handshake in progress.
@@ -69,7 +72,7 @@ impl Phase {
             | Self::Locked { udid }
             | Self::Failed { udid, .. } => Some(udid),
             Self::Ready { info } => Some(&info.udid),
-            Self::UsbmuxdMissing | Self::NoDevice { .. } => None,
+            Self::PhoneServiceMissing | Self::NoDevice { .. } => None,
         }
     }
 }
@@ -80,14 +83,14 @@ impl Phase {
 /// Inside Flatpak the host's programs can't be seen, so it's assumed to be
 /// installed; the guide then says to plug in the phone, and mentions
 /// usbmuxd.
-pub fn usbmuxd_installed() -> bool {
-    crate::mux::relayed() || crate::platform::phone_service_installed()
+pub fn phone_service_installed() -> bool {
+    crate::mux::relayed() || crate::platform::service_installed()
 }
 
-/// [`usbmuxd_installed`] without blocking the async runtime (the watcher
+/// [`phone_service_installed`] without blocking the async runtime (the watcher
 /// asks on every poll while no phone is listed).
-async fn usbmuxd_installed_async() -> bool {
-    crate::mux::relayed() || crate::platform::phone_service_installed_async().await
+async fn phone_service_installed_async() -> bool {
+    crate::mux::relayed() || crate::platform::service_installed_async().await
 }
 
 /// Whether the kernel currently has an Apple (vendor 05ac) USB device
@@ -232,7 +235,9 @@ pub async fn watch(emit: impl FnMut(Phase)) {
 
         let Some(t) = tracked.as_mut() else {
             match listed {
-                Err(_) if !usbmuxd_installed_async().await => out.send(Phase::UsbmuxdMissing),
+                Err(_) if !phone_service_installed_async().await => {
+                    out.send(Phase::PhoneServiceMissing)
+                }
                 _ => {
                     if hint.is_none() && apple_usb_present() {
                         hint = Some(NoDeviceHint::AppleUsbNotListed);
@@ -293,7 +298,7 @@ pub async fn watch(emit: impl FnMut(Phase)) {
             Err(DeviceError::NotPaired) => {
                 // usbmuxd is probably asking already; keep polling for its record.
                 let since = *t.unpaired_since.get_or_insert_with(Instant::now);
-                if since.elapsed() >= USBMUXD_PAIRING_WAIT {
+                if since.elapsed() >= SERVICE_PAIRING_WAIT {
                     let u = udid.clone();
                     t.pairing = Some(tokio::spawn(async move { pair(&u).await }));
                 }

@@ -5,7 +5,7 @@ use idevice::afc::AfcClient;
 use idevice::afc::opcode::AfcFopenMode;
 use tokio::io::AsyncWriteExt;
 
-use crate::error::{DeviceError, Result};
+use crate::error::{DeviceError, Result, timed};
 
 /// Longest wait for one AFC open, read or close during a copy. A phone that
 /// stops answering counts as disconnected, so the queue pauses instead of
@@ -16,13 +16,14 @@ async fn deadline<T>(
     what: &str,
     fut: impl Future<Output = std::result::Result<T, idevice::IdeviceError>>,
 ) -> Result<T> {
-    match tokio::time::timeout(IO_TIMEOUT, fut).await {
-        Ok(r) => r.map_err(DeviceError::from),
-        Err(_) => Err(DeviceError::Disconnected(format!(
-            "{what} timed out after {} s",
-            IO_TIMEOUT.as_secs()
-        ))),
-    }
+    timed(IO_TIMEOUT, timed_out(what), async {
+        fut.await.map_err(DeviceError::from)
+    })
+    .await
+}
+
+fn timed_out(what: &str) -> impl FnOnce() -> String + '_ {
+    move || format!("{what} timed out after {} s", IO_TIMEOUT.as_secs())
 }
 
 /// Closes an AFC file after `result`, on success and on failure alike: the
@@ -47,13 +48,10 @@ async fn deadline_at<T>(
     path: &str,
     fut: impl Future<Output = std::result::Result<T, idevice::IdeviceError>>,
 ) -> Result<T> {
-    match tokio::time::timeout(IO_TIMEOUT, fut).await {
-        Ok(r) => r.map_err(not_found_as(path)),
-        Err(_) => Err(DeviceError::Disconnected(format!(
-            "{what} timed out after {} s",
-            IO_TIMEOUT.as_secs()
-        ))),
-    }
+    timed(IO_TIMEOUT, timed_out(what), async {
+        fut.await.map_err(not_found_as(path))
+    })
+    .await
 }
 
 /// Bytes requested per AFC read. idevice splits larger requests into its own

@@ -95,7 +95,7 @@ fn take_flag(args: &mut Vec<String>, name: &str) -> Option<String> {
 /// The connection guide's "next step" for each state (PLAN §5).
 fn hint(e: &DeviceError) -> Option<&'static str> {
     Some(match e {
-        DeviceError::UsbmuxdUnavailable(_) => {
+        DeviceError::PhoneServiceUnavailable(_) => {
             "plug in your iPhone with a cable (if it is plugged in, check that usbmuxd is installed)"
         }
         DeviceError::NotConnected => "plug in your iPhone with a cable; try another cable or port",

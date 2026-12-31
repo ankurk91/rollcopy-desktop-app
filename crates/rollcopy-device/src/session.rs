@@ -5,7 +5,7 @@ use idevice::provider::{IdeviceProvider, UsbmuxdProvider};
 use idevice::usbmuxd::{Connection, UsbmuxdConnection};
 use plist::{Dictionary, Value};
 
-use crate::error::{DeviceError, Result};
+use crate::error::{DeviceError, Result, timed};
 use crate::media::MediaFs;
 use crate::models;
 
@@ -41,16 +41,19 @@ pub struct DeviceInfo {
     pub icloud_backup: Option<bool>,
 }
 
-fn usbmuxd_unavailable(e: idevice::IdeviceError) -> DeviceError {
-    DeviceError::UsbmuxdUnavailable(e.to_string())
+fn phone_service_unavailable(e: idevice::IdeviceError) -> DeviceError {
+    DeviceError::PhoneServiceUnavailable(e.to_string())
 }
 
-/// Lists phones usbmuxd currently sees. A missing socket is reported as
-/// [`DeviceError::UsbmuxdUnavailable`], which in practice usually means "no
-/// Apple device plugged in" (the daemon is started on demand by udev).
+/// Lists the phones the phone service currently sees. A service that doesn't
+/// answer is reported as [`DeviceError::PhoneServiceUnavailable`]; on Linux
+/// that usually means "no Apple device plugged in" (udev starts usbmuxd on
+/// demand).
 pub async fn list_devices() -> Result<Vec<DeviceRef>> {
-    let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
-    let devices = mux.get_devices().await.map_err(usbmuxd_unavailable)?;
+    let mut mux = crate::mux::connect()
+        .await
+        .map_err(phone_service_unavailable)?;
+    let devices = mux.get_devices().await.map_err(phone_service_unavailable)?;
     Ok(devices
         .into_iter()
         // The UDID names cache folders (`thumbs/<udid>/…`), and the phone
@@ -78,7 +81,7 @@ async fn usb_device(
     mux: &mut UsbmuxdConnection,
     udid: &str,
 ) -> Result<idevice::usbmuxd::UsbmuxdDevice> {
-    let devices = mux.get_devices().await.map_err(usbmuxd_unavailable)?;
+    let devices = mux.get_devices().await.map_err(phone_service_unavailable)?;
     devices
         .into_iter()
         .find(|d| d.udid == udid && d.connection_type == Connection::Usb)
@@ -123,34 +126,31 @@ fn pair_record_error(e: idevice::IdeviceError) -> DeviceError {
 /// disconnected instead of hanging the caller (audit NEW-02).
 pub(crate) const OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
+fn no_answer() -> String {
+    format!(
+        "the phone didn't answer within {} s",
+        OPEN_TIMEOUT.as_secs()
+    )
+}
+
 impl Session {
     /// Connects to the phone with this UDID and starts a lockdown session.
     /// Gives up after [`OPEN_TIMEOUT`].
     pub async fn open(udid: &str) -> Result<Self> {
-        match tokio::time::timeout(OPEN_TIMEOUT, Self::open_inner(udid)).await {
-            Ok(r) => r,
-            Err(_) => Err(DeviceError::Disconnected(format!(
-                "the phone didn't answer within {} s",
-                OPEN_TIMEOUT.as_secs()
-            ))),
-        }
+        timed(OPEN_TIMEOUT, no_answer, Self::open_inner(udid)).await
     }
 
     /// Connects and opens the read-only media filesystem, all within
     /// [`OPEN_TIMEOUT`].
     pub async fn open_media(udid: &str) -> Result<crate::MediaFs> {
         let fut = async { Self::open_inner(udid).await?.media().await };
-        match tokio::time::timeout(OPEN_TIMEOUT, fut).await {
-            Ok(r) => r,
-            Err(_) => Err(DeviceError::Disconnected(format!(
-                "the phone didn't answer within {} s",
-                OPEN_TIMEOUT.as_secs()
-            ))),
-        }
+        timed(OPEN_TIMEOUT, no_answer, fut).await
     }
 
     async fn open_inner(udid: &str) -> Result<Self> {
-        let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
+        let mut mux = crate::mux::connect()
+            .await
+            .map_err(phone_service_unavailable)?;
         let device = usb_device(&mut mux, udid).await?;
         let pairing = mux.get_pair_record(udid).await.map_err(pair_record_error)?;
 
@@ -223,13 +223,16 @@ impl Session {
     /// can read in parallel.
     pub async fn media(&self) -> Result<MediaFs> {
         let connect = AfcClient::connect(&self.provider as &dyn IdeviceProvider);
-        match tokio::time::timeout(OPEN_TIMEOUT, connect).await {
-            Ok(afc) => Ok(MediaFs::new(afc?)),
-            Err(_) => Err(DeviceError::Disconnected(format!(
+        let started = || {
+            format!(
                 "the phone's file service didn't start within {} s",
                 OPEN_TIMEOUT.as_secs()
-            ))),
-        }
+            )
+        };
+        timed(OPEN_TIMEOUT, started, async {
+            Ok(MediaFs::new(connect.await?))
+        })
+        .await
     }
 }
 
@@ -241,15 +244,18 @@ fn uint(d: &Dictionary, key: &str) -> Option<u64> {
 }
 
 /// Asks the phone to trust this computer and, once the user taps Trust and
-/// enters the passcode, saves the new pair record with usbmuxd (in
-/// `/var/lib/lockdown/`), the same as tapping Trust for Finder or iTunes.
+/// enters the passcode, saves the new pair record with the phone service
+/// (usbmuxd keeps it in `/var/lib/lockdown/`), the same as tapping Trust for
+/// Finder or iTunes.
 ///
 /// Waits while the Trust dialog is showing, so callers should run it in a
 /// task they can drop (e.g. when the phone is unplugged). Returns
 /// [`DeviceError::PairingDenied`] for Don't Trust and [`DeviceError::Locked`]
 /// when the phone must be unlocked before it can show the dialog.
 pub async fn pair(udid: &str) -> Result<()> {
-    let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
+    let mut mux = crate::mux::connect()
+        .await
+        .map_err(phone_service_unavailable)?;
     let device = usb_device(&mut mux, udid).await?;
     let buid = mux.get_buid().await?;
     let provider = device.to_provider(crate::mux::addr(), LABEL);
@@ -262,7 +268,9 @@ pub async fn pair(udid: &str) -> Result<()> {
         .await?;
 
     let bytes = record.serialize()?;
-    let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
+    let mut mux = crate::mux::connect()
+        .await
+        .map_err(phone_service_unavailable)?;
     if mux.save_pair_record(udid, bytes.clone()).await.is_ok() || saved(udid, &host_id).await {
         return Ok(());
     }
@@ -270,9 +278,13 @@ pub async fn pair(udid: &str) -> Result<()> {
     // may have saved one, or an old rejected one is still there). The phone
     // accepted our record, so replace whatever is on this computer. Only the
     // local record is touched.
-    let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
+    let mut mux = crate::mux::connect()
+        .await
+        .map_err(phone_service_unavailable)?;
     let _ = mux.delete_pair_record(udid).await;
-    let mut mux = crate::mux::connect().await.map_err(usbmuxd_unavailable)?;
+    let mut mux = crate::mux::connect()
+        .await
+        .map_err(phone_service_unavailable)?;
     match mux.save_pair_record(udid, bytes).await {
         Err(_) if saved(udid, &host_id).await => Ok(()),
         other => other.map_err(Into::into),

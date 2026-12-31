@@ -1,6 +1,6 @@
 //! HEIC → JPG (PLAN §7.2): decode with libheif on Linux or heifer on
-//! Windows (both apply the rotation and mirroring stored in the file), encode as JPEG, keep EXIF with the
-//! orientation reset, and embed the colour profile so Display P3 photos
+//! Windows (both apply the rotation and mirroring stored in the file),
+//! encode as JPEG, keep EXIF with the orientation reset, and embed the colour profile so Display P3 photos
 //! don't look washed out.
 
 use std::fs::File;

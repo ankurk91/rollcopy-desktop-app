@@ -1,4 +1,4 @@
-//! Without ffmpeg (Windows), videos keep their `.MOV`. Its own test binary:
+//! Without ffmpeg (any platform), videos keep their `.MOV`. Its own test binary:
 //! the switch is process-wide.
 
 use rollcopy_library::{Asset, MediaKind, set_mov_to_mp4};

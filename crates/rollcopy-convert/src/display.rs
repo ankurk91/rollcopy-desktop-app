@@ -44,7 +44,7 @@ pub fn display_jpeg(src: &Path, dst: &Path, max_side: u32) -> Result<(u32, u32),
         let view =
             image::ImageBuffer::<image::Rgb<u8>, &[u8]>::from_raw(d.width, d.height, &pixels)
                 .ok_or_else(|| ConvertError::Decode("bad pixel buffer".into()))?;
-        // Shrink straight from libheif's pixels; a full-size copy of a
+        // Shrink straight from the decoder's pixels; a full-size copy of a
         // 48 MP photo is ~146 MB (review P3). Area averaging: as good as a
         // filter for shrinking, and ~6× faster than Triangle (1.4 s → 0.24 s
         // for 24 MP), which kept the viewer waiting.
