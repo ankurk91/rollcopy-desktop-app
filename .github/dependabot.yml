@@ -2,8 +2,7 @@
 # dependencies are updated by hand and tested locally before a release
 # (NOTES.md, "Build, CI and release"). Dependabot security updates, a repository
 # setting, still open a pull request when an advisory affects a dependency;
-# they don't use this limit. libheif's own advisories aren't covered (it's
-# bundled C code): check its releases before each release.
+# they don't use this limit.
 version: 2
 updates:
   - package-ecosystem: github-actions

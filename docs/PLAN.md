@@ -90,7 +90,7 @@ same items and Live Photos but can't tell Recently Deleted or Hidden; the status
 | iPhone access | **idevice =0.1.68** (pure Rust): no default features; `ring`, `usbmuxd`, `pair`, `afc`, `device_info`, `diagnostics_relay`. Needs the system `usbmuxd`. |
 | Async | tokio on background threads; results reach the UI over channels |
 | Photos DB, history | `rusqlite` (bundled SQLite) |
-| HEIC → JPG | `libheif-rs` =3.0.0 with `embedded-libheif` (libheif 1.23, statically linked; system 1.17 fails on many iOS 27 photos) + `image` 0.25 |
+| HEIC → JPG | **heifer =1.12.1** (pure Rust, Linux and Windows; matched libheif 1.23 on real photos, ~5× faster, no C code to keep patched) + `image` 0.25 |
 | MOV → MP4 | system `ffmpeg` / `ffprobe` as subprocesses |
 | Tray, notifications | `ksni` 0.3 (StatusNotifierItem); `zbus` 5, one long-lived connection |
 | Preferences | `serde` + `toml` |
@@ -209,7 +209,7 @@ Overwritten) with finish time; failed rows show the reason and Retry / Retry all
 
 1. **Source:** the edited render (`FullSizeRender.*`) if there is one, else the original.
 2. **Convert** (`rollcopy-convert`):
-   - HEIC → JPG, quality 92 by default: pixels rotated by libheif, EXIF orientation reset to 1, Display P3
+   - HEIC → JPG, quality 92 by default: pixels rotated by heifer, EXIF orientation reset to 1, Display P3
      ICC profile, make/model, capture time with offset and GPS kept.
    - MOV → MP4, **lossless remux** by default (`-c copy -tag:v hvc1 -movflags +faststart -f mp4`): video and
      MP4-compatible audio only (AAC, ALAC, MP3, AC-3, E-AC-3, Opus, FLAC; drops iPhone 16+'s APAC track and
@@ -280,7 +280,7 @@ list columns, zoom, the dock's state and size, the last update-check time and wh
 ## 8b. About
 
 A small dialog: icon, version with short git commit (`build.rs`), GitHub, Report an issue, Check for updates,
-licence and credits (gpui, gpui-component, idevice, ksni, libheif, libde265, FFmpeg, Lucide icons), and
+licence and credits (gpui, gpui-component, idevice, heifer, ksni or tray-icon, FFmpeg, Lucide icons), and
 Copy debug info.
 
 ## 8c. Check for updates
@@ -369,8 +369,10 @@ file manager itself couldn't list the phone (gphoto2 timeout, see NOTES), also w
 (b) Tested the same day: with no pair record and the file manager open, plugging in showed Trust **once**;
 Rollcopy paired in 9 s and loaded the library. gvfs only waited for the record. Nothing left to do here.
 
-**5. Bundled libheif misses distro security fixes.** It decodes HEICs other people sent. *Protection:* the release
-checklist in NOTES.md says to check libheif releases and CVEs before each release and bump libheif-rs if needed.
+**5. heifer is young.** A decoding bug would mean wrong pictures or failed conversions, and it decodes HEICs
+other people sent. *Protection:* pinned exactly; it matched libheif on real photos before replacing it
+(NOTES.md, "Conversion"); before each release its releases are checked for fixes, and an upgrade is tried
+on a month of real photos first.
 
 **Not yet tested**
 

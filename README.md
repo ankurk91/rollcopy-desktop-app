@@ -221,7 +221,7 @@ Rollcopy quits. Thumbnails stay until you reset; those of Hidden-album items are
 Ubuntu 24.04 packages (the same list CI uses):
 
 ```sh
-packaging/linux/ci-deps.sh      # build-essential cmake clang libxkbcommon-dev libde265-dev …
+packaging/linux/ci-deps.sh      # build-essential pkg-config libxkbcommon-dev libdbus-1-dev …
 ```
 
 Then, with Rust stable from [rustup](https://rustup.rs):
@@ -236,8 +236,7 @@ packaging/linux/build-appimage.sh             # AppImage
 
 **Windows:** install Rust with [rustup](https://rustup.rs) and the
 [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) (*Desktop
-development with C++*), then `cargo build --release -p rollcopy-app`. HEIC decoding there uses the
-pure-Rust [heifer](https://crates.io/crates/heifer) crate, so libheif and libde265 aren't needed.
+development with C++*), then `cargo build --release -p rollcopy-app`.
 The [Windows CI](.github/workflows/ci-windows.yml) checks and tests it the same way.
 
 The workspace is split into headless crates (device access, Photos library, conversion, copy queue)
@@ -248,14 +247,7 @@ the way. AI coding agents: see [AGENTS.md](AGENTS.md).
 
 [MIT](LICENSE). Built with [gpui](https://github.com/zed-industries/zed) and
 [gpui-kit / gpui-component](https://github.com/longbridge/gpui-kit) (Apache-2.0),
-[idevice](https://crates.io/crates/idevice) (MIT), libheif and libde265 (LGPL-3.0, Linux builds),
-[heifer](https://crates.io/crates/heifer) and [tray-icon](https://crates.io/crates/tray-icon)
-(MIT/Apache-2.0, Windows builds), FFmpeg (run as a separate program) and [Lucide](https://lucide.dev)
-icons (ISC).
-
-libheif and libde265 are under the LGPL-3.0 and only in the Linux builds. libde265 is linked dynamically (the system's copy).
-libheif is compiled into the `rollcopy` binary through the
-[libheif-rs](https://crates.io/crates/libheif-rs) crate's `embedded-libheif` feature. As the LGPL asks,
-you can rebuild Rollcopy with a modified libheif: the complete source is in this repository and
-[Building from source](#building-from-source) shows how; point the `libheif-sys` crate at your libheif
-with a `[patch.crates-io]` entry, or turn `embedded-libheif` off to link a system libheif.
+[idevice](https://crates.io/crates/idevice) (MIT), [heifer](https://crates.io/crates/heifer)
+(MIT/Apache-2.0), [ksni](https://crates.io/crates/ksni) (Unlicense, Linux builds),
+[tray-icon](https://crates.io/crates/tray-icon) (MIT/Apache-2.0, Windows builds), FFmpeg (run as a
+separate program) and [Lucide](https://lucide.dev) icons (ISC).
