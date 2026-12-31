@@ -84,8 +84,6 @@ impl SyncFilter {
 }
 
 impl MainView {
-    /// Rebuilds the grid's item list after the tree selection, filter or
-    /// library changed. Clears the multi-selection (it belongs to a view).
     /// Rebuilds the chip counts for the current tree selection. Copied state
     /// comes from [`MainView::refresh_copied`]; items not checked yet count
     /// as not copied.
@@ -131,6 +129,8 @@ impl MainView {
         self.counts_dirty = false;
     }
 
+    /// Rebuilds the grid's item list after the tree selection, filter or
+    /// library changed. Clears the multi-selection (it belongs to a view).
     pub(crate) fn recompute_visible(&mut self) {
         self.recount();
         let (sel, filter, sync) = (self.selection, self.filter, self.sync_filter);

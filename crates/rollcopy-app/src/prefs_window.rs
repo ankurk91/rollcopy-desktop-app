@@ -334,8 +334,8 @@ fn pages() -> Vec<SettingPage> {
                         },
                     ),
                 ))
-                // Flathub updates the Flatpak; the check points at GitHub's
-                // .deb and AppImage, so it's left out there.
+                // FlatPark updates the Flatpak; the check points at GitHub's
+                // releases, so it's left out there.
                 .items((!crate::flatpak::active()).then(|| {
                     SettingItem::new(
                         "Check for updates on startup",

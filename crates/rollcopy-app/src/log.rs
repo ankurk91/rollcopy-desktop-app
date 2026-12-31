@@ -1,8 +1,8 @@
 //! A small log file for bug reports (audit MNT-04). Started from the app
-//! menu, stderr goes nowhere, so lines also go to
-//! `~/.local/state/rollcopy/rollcopy.log`, which is kept under about 1 MB
+//! menu, stderr goes nowhere, so lines also go to `rollcopy.log` in the state
+//! folder ([`crate::paths::AppDirs::state`]), which is kept under about 1 MB
 //! (the previous one is kept as `rollcopy.log.1`). Only events and errors are
-//! logged: no device names, serials or file names.
+//! logged: no device names, serials, photo names or full paths.
 
 use std::fs::File;
 use std::io::Write;

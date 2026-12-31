@@ -5,11 +5,14 @@ use std::sync::OnceLock;
 
 #[derive(Debug, Clone)]
 pub struct AppDirs {
-    /// `~/.config/rollcopy`: config.toml.
+    /// config.toml. `~/.config/rollcopy`; Windows
+    /// `%APPDATA%\ankurk91\rollcopy\config`.
     pub config: PathBuf,
-    /// `~/.local/state/rollcopy`: window state, failure history, log, lock.
+    /// Window state, failure history, log, lock. `~/.local/state/rollcopy`;
+    /// Windows `%LOCALAPPDATA%\ankurk91\rollcopy\data`.
     pub state: PathBuf,
-    /// `~/.cache/rollcopy`: thumbnails and session-only files.
+    /// Thumbnails and session-only files. `~/.cache/rollcopy`; Windows
+    /// `%LOCALAPPDATA%\ankurk91\rollcopy\cache`.
     pub cache: PathBuf,
 }
 
@@ -36,7 +39,8 @@ impl AppDirs {
     }
 }
 
-/// The app's directories (XDG locations; a temp folder if there is no home).
+/// The app's directories (XDG locations on Linux, the known folders on
+/// Windows; a temp folder if there is no home).
 pub fn app_dirs() -> &'static AppDirs {
     static DIRS: OnceLock<AppDirs> = OnceLock::new();
     DIRS.get_or_init(

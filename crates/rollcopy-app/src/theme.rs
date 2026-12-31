@@ -59,7 +59,7 @@ pub fn apply(choice: ThemeChoice, window: &mut Window, cx: &mut App) {
         palette::LIGHT
     };
     Theme::update(cx, |t| paint(t, &p));
-    // Linux defaults to auto-hiding scrollbars; keep them visible so long
+    // gpui-component defaults to auto-hiding scrollbars; keep them visible so long
     // grids and lists show where you are.
     Theme::set_scrollbar_mode(ScrollbarMode::Always, cx);
 }

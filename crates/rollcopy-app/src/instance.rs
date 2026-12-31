@@ -5,7 +5,7 @@
 //! share the staging, viewer and database cache files with the first one,
 //! so the second launch asks the first to show its window and exits.
 //!
-//! The lock is a `flock` on `<state dir>/rollcopy.lock`, released by the OS
+//! The lock is an OS file lock on `<state dir>/rollcopy.lock`, released by the OS
 //! when the process ends, even after a crash. To be shown, the first
 //! instance owns the D-Bus name [`crate::APP_ID`] and answers
 //! `org.freedesktop.Application.Activate` on Linux; on Windows it listens on
