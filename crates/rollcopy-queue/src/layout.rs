@@ -133,7 +133,19 @@ pub fn is_copy_of(modified: SystemTime, a: &Asset) -> bool {
 /// apart was taken for the copy and replaced (review C8). A byte-for-byte
 /// copy must also have the original's size.
 pub(crate) fn copy_matches(modified: SystemTime, len: u64, a: &Asset, precise_times: bool) -> bool {
-    let time_ok = match a.captured {
+    if !time_matches(modified, a, precise_times) {
+        return false;
+    }
+    let plan = a.save_plan();
+    match a.original_size {
+        Some(size) if !plan.converts() && !plan.uses_edited => len == size,
+        _ => true,
+    }
+}
+
+/// The time part of [`copy_matches`].
+fn time_matches(modified: SystemTime, a: &Asset, precise_times: bool) -> bool {
+    match a.captured {
         None => true,
         Some(c) if precise_times => {
             let c = SystemTime::from(c);
@@ -141,14 +153,6 @@ pub(crate) fn copy_matches(modified: SystemTime, len: u64, a: &Asset, precise_ti
             diff <= Duration::from_secs(2)
         }
         Some(_) => is_copy_of(modified, a),
-    };
-    if !time_ok {
-        return false;
-    }
-    let plan = a.save_plan();
-    match a.original_size {
-        Some(size) if !plan.converts() && !plan.uses_edited => len == size,
-        _ => true,
     }
 }
 
@@ -227,8 +231,31 @@ pub fn resolve_dest(
 pub fn find_copy(settings: &Settings, a: &Asset) -> Option<PathBuf> {
     match resolve_dest(settings, a, |_| false) {
         Ok(Target::Copied(p)) => Some(p),
-        Ok(Target::Free(_)) | Err(_) => None,
+        Ok(Target::Free(_)) => find_mov_copy(settings, a),
+        Err(_) => None,
     }
+}
+
+/// A video saved as `.MOV` while ffmpeg wasn't installed. It still counts
+/// as copied once videos are saved as MP4, or installing ffmpeg would make
+/// Copy new copy every such video again (audit #7).
+fn find_mov_copy(settings: &Settings, a: &Asset) -> Option<PathBuf> {
+    let plan = a.save_plan();
+    if plan.from_ext != "MOV" || plan.to_ext == "MOV" {
+        return None;
+    }
+    let base = dest_path(settings, a).with_extension("MOV");
+    let precise = crate::space::precise_times(&base);
+    for n in 1..=MAX_CANDIDATES {
+        let path = candidate(&base, n);
+        let m = std::fs::metadata(&path).ok()?;
+        // Saved as it was, so an original has the original's size.
+        let size_ok = plan.uses_edited || a.original_size.is_none_or(|s| m.len() == s);
+        if size_ok && m.modified().is_ok_and(|t| time_matches(t, a, precise)) {
+            return Some(path);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -268,6 +295,30 @@ mod tests {
         let mut a = Asset::new(dir, name, MediaKind::Photo);
         a.captured = Some(Utc.timestamp_opt(secs, 0).unwrap());
         a
+    }
+
+    /// A `.MOV` copied before ffmpeg was installed still counts once
+    /// videos are saved as MP4; another video's `.MOV` doesn't.
+    #[test]
+    fn mov_copied_without_ffmpeg_still_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut a = dated("DCIM/100APPLE", "IMG_0001.MOV", 1_700_000_000);
+        a.kind = MediaKind::Video;
+        a.original_size = Some(1);
+        let s = Settings::new(dir.path().to_path_buf());
+        let mp4 = dest_path(&s, &a);
+        assert_eq!(mp4.extension().unwrap(), "MP4");
+        let mov = mp4.with_extension("MOV");
+        assert_eq!(find_copy(&s, &a), None);
+        touch(&mov, &a);
+        assert_eq!(find_copy(&s, &a), Some(mov.clone()));
+        // Same name, other size: a different video.
+        a.original_size = Some(2);
+        assert_eq!(find_copy(&s, &a), None);
+        // An MP4 copy is found first.
+        a.original_size = Some(1);
+        touch(&mp4, &a);
+        assert_eq!(find_copy(&s, &a), Some(mp4));
     }
 
     fn touch(path: &Path, a: &Asset) {
