@@ -17,7 +17,7 @@ thiserror = "2"
 # HEIC decoder: libheif on Linux, heifer (pure Rust, no C toolchain) on
 # Windows (GitHub issue #2). Pinned exactly: both are young or fast-moving.
 [target.'cfg(not(unix))'.dependencies]
-heifer = { version = "=1.12.0", default-features = false, features = ["heic"] }
+heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
 
 [target.'cfg(unix)'.dependencies]
 # Bundled libheif 1.23 (built with cmake against the system libde265 HEVC
@@ -30,4 +30,4 @@ libheif-rs = { version = "=3.0.0", default-features = false, features = ["embedd
 sysinfo = { version = "0.31", default-features = false, features = ["system"] }
 tempfile = "3"
 # Linux tests also run the Windows decoder.
-heifer = { version = "=1.12.0", default-features = false, features = ["heic"] }
+heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
