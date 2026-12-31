@@ -11,15 +11,17 @@ docs/NOTES.md). The plan and decisions are in [docs/PLAN.md](docs/PLAN.md); find
 in [docs/NOTES.md](docs/NOTES.md). Read both first.
 
 ```
-crates/rollcopy-device   usbmuxd/lockdown/AFC: listing, pairing, device info, read-only file access
+crates/rollcopy-device   usbmuxd (Linux) or Apple Mobile Device Service (Windows), lockdown, AFC:
+                         listing, pairing, device info, read-only file access
 crates/rollcopy-library  Photos.sqlite reader, DCIM fallback, item model
-crates/rollcopy-convert  HEIC→JPG (libheif), MOV→MP4 (ffmpeg), checks
+crates/rollcopy-convert  HEIC→JPG (libheif on Linux, heifer on Windows), MOV→MP4 (ffmpeg), checks
 crates/rollcopy-queue    copy jobs, conflicts, retry, failure history
 crates/rollcopy-app      gpui UI, tray, preferences (binary: rollcopy)
 crates/rollcopy-cli      headless CLI for testing the crates above
 packaging/icons          app and tray icons (SVG; rollcopy.ico for Windows)
 packaging/linux          .desktop, metainfo, install script, AppImage/portable/CI helpers
 packaging/windows        Inno Setup installer script
+.github/workflows        ci-linux, ci-windows (pushes to main, PRs); release (vX.Y.Z tags); flatpark
 ```
 
 ## Commands
@@ -32,7 +34,9 @@ cargo run -p rollcopy-app                 # the app
 cargo run -p rollcopy-cli -- info         # needs a connected, trusted iPhone
 ```
 
-System packages are listed in the README (Building from source).
+System packages are listed in the README (Building from source). Windows builds need MSVC (`ring`), so
+from Linux, Windows-only code (`cfg(windows)`) is compiled and tested only by CI (Windows): say so when a
+change touches it. Release steps: docs/NOTES.md, "Build, CI and release".
 
 ## Rules
 

@@ -140,8 +140,6 @@ impl From<ThemeChoice> for ThemePref {
     }
 }
 
-/// Deletes `~/.cache/rollcopy` (everything in it is rebuilt on demand). Only
-/// removes a directory named `rollcopy` inside the user's cache directory.
 /// Does the reset [`Prefs::reset_all_and_restart`] asked for, if it did.
 /// Call at startup after taking the instance lock and before loading
 /// preferences or starting the worker (which opens the history).
@@ -184,6 +182,8 @@ fn expected_cache(base: &Path, windows: bool) -> PathBuf {
     }
 }
 
+/// Deletes Rollcopy's cache folder (everything in it is rebuilt on demand),
+/// but only where [`expected_cache`] says it must be.
 fn clear_cache(dirs: &crate::paths::AppDirs) {
     let cache = dirs.cache.as_path();
     let base = directories::BaseDirs::new().map(|b| b.cache_dir().to_path_buf());

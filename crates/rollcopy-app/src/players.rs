@@ -14,7 +14,8 @@
 #[cfg(not(windows))]
 use std::path::{Path, PathBuf};
 
-/// MIME type `xdg-mime` uses for a file name, for the types Rollcopy opens.
+/// MIME type of a file name, for the types Rollcopy opens (as `xdg-mime`
+/// names them; Windows uses it to tell videos from photos).
 pub(crate) fn mime_for(name: &str) -> Option<&'static str> {
     let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
     Some(match ext.as_str() {
@@ -28,7 +29,8 @@ pub(crate) fn mime_for(name: &str) -> Option<&'static str> {
     })
 }
 
-/// Players that decode video themselves, whatever GStreamer has.
+/// Players that decode video themselves, whatever the system has
+/// (GStreamer on Linux, the HEVC extension on Windows).
 pub(crate) fn has_own_decoders(desktop_id: &str) -> bool {
     let id = desktop_id.to_ascii_lowercase();
     [

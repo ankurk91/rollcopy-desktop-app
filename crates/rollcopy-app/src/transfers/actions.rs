@@ -15,7 +15,6 @@ use super::*;
 impl MainView {
     // ---- starting copies ---------------------------------------------
 
-    /// Current destination for the connected phone.
     /// Save-to folder for the connected phone (PLAN §8a rules, from the
     /// saved preferences).
     pub(crate) fn dest_root(&self) -> Option<PathBuf> {
