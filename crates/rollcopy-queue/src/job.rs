@@ -126,17 +126,9 @@ fn remove_parts_of(dirs: &[PathBuf], pid: u32) {
 /// nobody wrote to for [`ABANDONED_AFTER`] counts as left behind: a job
 /// writes its `.part` until it's done (audit #5).
 pub(crate) fn sweep_orphans(dir: &Path) {
-    use std::collections::HashSet;
-    use std::sync::Mutex;
-    static SWEPT: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
-    {
-        let mut swept = SWEPT.lock().unwrap_or_else(|e| e.into_inner());
-        if !swept
-            .get_or_insert_with(HashSet::new)
-            .insert(dir.to_path_buf())
-        {
-            return;
-        }
+    static SWEPT: FolderSet = FolderSet::new();
+    if !SWEPT.first_time(dir) {
+        return;
     }
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -416,7 +408,9 @@ fn persist_into(
 
 /// The filesystem can't do "rename unless something is there".
 fn no_atomic_rename(e: &std::io::Error) -> bool {
-    // Linux errno values: EPERM, EXDEV, ENOSYS, EOPNOTSUPP.
+    // Linux errno values: EPERM, EXDEV, ENOSYS, EOPNOTSUPP. On Windows the
+    // same numbers are other errors; a wrong match there only leads to the
+    // plain rename, which the caller does only when nothing is at `dest`.
     matches!(
         e.kind(),
         std::io::ErrorKind::Unsupported | std::io::ErrorKind::PermissionDenied
@@ -425,17 +419,11 @@ fn no_atomic_rename(e: &std::io::Error) -> bool {
 
 /// Logs the plain-rename fallback once per destination folder.
 fn note_fallback(dest: &Path) {
-    use std::collections::HashSet;
-    use std::sync::Mutex;
-    static NOTED: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
+    static NOTED: FolderSet = FolderSet::new();
     let Some(dir) = dest.parent() else {
         return;
     };
-    let mut noted = NOTED.lock().unwrap_or_else(|e| e.into_inner());
-    if noted
-        .get_or_insert_with(HashSet::new)
-        .insert(dir.to_path_buf())
-    {
+    if NOTED.first_time(dir) {
         eprintln!(
             "rollcopy: this filesystem can't rename without replacing; \
              using a plain rename for new files"
@@ -464,6 +452,24 @@ async fn blocking<T: Send + 'static>(
         Ok(Err(rollcopy_convert::ConvertError::Cancelled)) => Err(JobError::Cancelled),
         Ok(Err(e)) => Err(failed(stage, e)),
         Err(join) => Err(failed(stage, join)),
+    }
+}
+
+/// Folders already handled this session, for "once per folder" work.
+struct FolderSet(std::sync::Mutex<Option<std::collections::HashSet<PathBuf>>>);
+
+impl FolderSet {
+    const fn new() -> Self {
+        Self(std::sync::Mutex::new(None))
+    }
+
+    /// Whether `dir` is seen for the first time (and remembers it).
+    fn first_time(&self, dir: &Path) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(std::collections::HashSet::new)
+            .insert(dir.to_path_buf())
     }
 }
 
