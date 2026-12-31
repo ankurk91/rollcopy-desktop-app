@@ -44,6 +44,7 @@ System packages are listed in the README (Building from source).
 - Keep UI code thin; logic belongs in the headless crates with unit tests. The queue runs against a
   fake phone (`MediaRead`/`Opener`, see `crates/rollcopy-queue/tests/queue.rs`); use it for queue changes.
 - No `unwrap`/`expect` outside tests unless it's a true invariant, marked `#[expect(..., reason = ...)]`.
-- App logging goes through `applog!` (stderr + `rollcopy.log`); never log device names, serials or file names.
+- App logging goes through `applog!` (stderr + `rollcopy.log`); never log device names, serials, names of
+  photos and videos, or full paths (they hold the computer's user name; people paste logs into issues).
 - Pin `gpui-kit` exactly; gpui is pre-1.0.
 - Keep `docs/PLAN.md` up to date when a decision or finding changes.

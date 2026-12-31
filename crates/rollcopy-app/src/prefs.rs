@@ -165,7 +165,9 @@ pub fn reset_if_asked(dirs: &crate::paths::AppDirs) {
         if let Err(e) = std::fs::remove_file(&f)
             && e.kind() != std::io::ErrorKind::NotFound
         {
-            crate::applog!("reset: couldn't remove {}: {e}", f.display());
+            // The name only: the full path holds the computer's user name.
+            let name = f.file_name().unwrap_or_default().to_string_lossy();
+            crate::applog!("reset: couldn't remove {name}: {e}");
         }
     }
 }
@@ -187,16 +189,13 @@ fn clear_cache(dirs: &crate::paths::AppDirs) {
     let base = directories::BaseDirs::new().map(|b| b.cache_dir().to_path_buf());
     let safe = base.is_some_and(|b| cache == expected_cache(&b, cfg!(windows)));
     if !safe {
-        crate::applog!(
-            "reset: not clearing unexpected cache path {}",
-            cache.display()
-        );
+        crate::applog!("reset: not clearing the cache, its folder isn't where it should be");
         return;
     }
     if let Err(e) = std::fs::remove_dir_all(cache)
         && e.kind() != std::io::ErrorKind::NotFound
     {
-        crate::applog!("reset: couldn't clear {}: {e}", cache.display());
+        crate::applog!("reset: couldn't clear the cache: {e}");
     }
 }
 
