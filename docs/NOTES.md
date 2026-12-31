@@ -249,10 +249,10 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   the thread that set it. `keepawake` isn't used on Linux: it brings a blocking zbus with its own
   runtime and has no portal support.
 
-## Windows port (in progress, branch `windows-poc`)
+## Windows
 
-Plan and checklist: GitHub issue #2. Checked by `.github/workflows/ci-windows.yml` on pushes to main and
-PRs, like `ci-linux.yml`; zip and installer built by `release.yml` (no local Windows toolchain: `ring` needs MSVC's tools); tested in a
+Checked by `.github/workflows/ci-windows.yml` on pushes to main and PRs, like `ci-linux.yml`; zip and
+installer built by `release.yml` (no local Windows toolchain: `ring` needs MSVC's tools); tested in a
 Windows 11 VM with USB passthrough.
 
 - **Phone access needs Apple Devices** (Microsoft Store) or iTunes: it installs Apple Mobile Device
@@ -278,18 +278,20 @@ Windows 11 VM with USB passthrough.
   nearest-neighbour chroma upsampling differ from each other, so the HEVC decoding matches and only the
   chroma filter differs. Linux tests run the heifer module too; `heifer_matches_libheif_on_real_photos`
   (ignored, `ROLLCOPY_HEIC_DIR`) repeats the check. Not yet seen: 10-bit/HDR-only files, broken files.
-- **Windows-only paths, all VM-tested (2026-12-30):** tray with `tray-icon` (must live on gpui's main
+- **Windows-only paths:** tray with `tray-icon` (must live on gpui's main
   thread, which runs the message loop; colour from the taskbar's `SystemUsesLightTheme`, not the app
-  theme), toasts with `tauri-winrt-notification` (under PowerShell's AppUserModelID until an installer
-  registers Rollcopy's), single instance over a 127.0.0.1 port named in the state folder, files and
-  folders opened with Explorer (whose exit code means nothing, and which misreads `/` in a path: Open
-  showed an empty folder until the phone's `DCIM/100APPLE` was split into parts), free space with
+  theme), toasts with `tauri-winrt-notification` (under Rollcopy's AppUserModelID when installed,
+  else PowerShell's), single instance over a 127.0.0.1 port named in the state folder, files and
+  folders opened with Explorer (whose exit code means nothing, and which misreads `/` in a path, so a
+  phone folder like `DCIM/100APPLE` is joined part by part), free space with
   `fs4`, `windows_subsystem = "windows"` (no console window) and `CREATE_NO_WINDOW` for ffmpeg.
 - **ffmpeg on Windows is the user's to install** (`winget install -e --id Gyan.FFmpeg`; plain `winget
   install ffmpeg` finds nothing), not bundled. On every platform, without ffmpeg videos are copied as
   `.MOV` (`rollcopy_library::set_mov_to_mp4(false)` at startup) rather than read from the phone and
   failing; a banner (closable for good) and the Videos preference give the platform's install command
   (`sudo apt install ffmpeg` on Linux, where only AppImage and source builds can lack it).
+  A video copied as `.MOV` that way still counts as copied once ffmpeg is installed: `find_copy`
+  also looks for the `.MOV`, with the original's time and size.
 - **HEVC on Windows** needs the Store's *HEVC Video Extensions* (paid; PC makers sometimes ship a free
   `…Extensions` variant). *Open* on a video checks for either package under HKCU's AppModel
   `Repository\Packages` key, and for a default player with its own decoders (VLC, mpv, PotPlayer,
@@ -300,18 +302,21 @@ Windows 11 VM with USB passthrough.
   with *Choose another folder*; the default isn't changed behind the user's back.
 - **Tray colour** follows the taskbar setting, read every 3 s: Windows changes it without telling the
   app. Commands are shown in Consolas: Windows has no `monospace` font alias.
+- **Disk space and leftovers on Windows:** jobs on one drive share its free space (the volume serial
+  number, through `winapi-util`); a `.part` file nobody wrote to for an hour is swept as left by a
+  crash, since a process can't be looked up by its id there.
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
 - **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 with winget,
-  `JRSoftware.InnoSetup.7 --version 7.1.1`, into a folder of its own; the runner's own Inno Setup is 6): a 64-bit installer, per user, no
-  admin prompt, `%LOCALAPPDATA%\Programs\Rollcopy`, Start Menu entry. Setup and Uninstall check the
-  named mutex `ankurk91.Rollcopy` (`AppMutex`), which the app holds while it runs (`single-instance`
-  crate; `CreateMutexW` itself would need unsafe code), and ask the user to quit Rollcopy first: it
-  may sit in the tray, and it doesn't close during a copy. It registers the toast sender
-  `ankurk91.Rollcopy` under `HKCU\Software\Classes\AppUserModelId` (name and icon) instead of putting an
-  AppUserModelID on the shortcut: a shortcut id the process doesn't also claim splits a pinned taskbar
-  button from the running window, and claiming it needs an unsafe Win32 call. The app uses that id
-  when the key exists, else PowerShell's (the zip). VM-tested 2026-12-30.
+  `JRSoftware.InnoSetup.7 --version 7.1.1`, into a folder of its own; the runner's own Inno Setup is 6):
+  a 64-bit installer, per user, no admin prompt, `%LOCALAPPDATA%\Programs\Rollcopy`, Start Menu entry.
+  Setup and Uninstall check the named mutex `ankurk91.Rollcopy` (`AppMutex`), which the app holds while
+  it runs (`single-instance` crate; `CreateMutexW` itself would need unsafe code), and ask the user to
+  quit Rollcopy first: it may sit in the tray, and it doesn't close during a copy. It registers the
+  toast sender `ankurk91.Rollcopy` under `HKCU\Software\Classes\AppUserModelId` (name and icon) instead
+  of putting an AppUserModelID on the shortcut: a shortcut id the process doesn't also claim splits a
+  pinned taskbar button from the running window, and claiming it needs an unsafe Win32 call. The app
+  uses that id when the key exists, else PowerShell's (the zip).
 - **Releases** add `rollcopy-<version>-windows-x86_64.zip` and `…-setup.exe` (release.yml); a failed
   Windows build doesn't hold up the Linux packages. No code signing (no budget), so SmartScreen warns
   on first run.
