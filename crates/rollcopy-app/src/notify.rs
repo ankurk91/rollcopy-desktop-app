@@ -114,7 +114,7 @@ fn start_toasts(rx: async_channel::Receiver<Note>, events: async_channel::Sender
                             OnClick::ShowWindow => {
                                 let _ = events.send_blocking(Event::Tray(TrayAction::Show));
                             }
-                            OnClick::OpenFolder(dir) => crate::desktop::open_folder(dir),
+                            OnClick::OpenFolder(dir) => crate::desktop::open(dir),
                         }
                         Ok(())
                     })
@@ -285,7 +285,7 @@ async fn listen_for_clicks(
             Some(OnClick::ShowWindow) => {
                 let _ = events.send(Event::Tray(TrayAction::Show)).await;
             }
-            Some(OnClick::OpenFolder(dir)) => crate::desktop::open_folder(&dir),
+            Some(OnClick::OpenFolder(dir)) => crate::desktop::open(&dir),
             None => {}
         }
     }

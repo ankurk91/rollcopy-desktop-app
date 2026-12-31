@@ -338,13 +338,7 @@ impl MainView {
         );
         let pan = self.viewer_pan;
         let copied_path = self.in_dest.get(&key).cloned().flatten();
-        let copied_rel = self.copy_settings().and_then(|s| {
-            copied_path.as_ref().map(|p| {
-                p.strip_prefix(&s.dest)
-                    .map(|r| r.display().to_string())
-                    .unwrap_or_else(|_| p.display().to_string())
-            })
-        });
+        let copied_rel = self.copied_to(&a);
         let contained = move |p: PathBuf| {
             img(p)
                 .w(px(w))
@@ -471,7 +465,7 @@ impl MainView {
 
         let when = a
             .captured_local()
-            .map(|d| d.format(" · %-d %b %Y %H:%M").to_string())
+            .map(|d| format!(" · {}", d.format(crate::format::TAKEN)))
             .unwrap_or_default();
         let nav = |id: &'static str, icon: IconName, delta: isize, enabled: bool| {
             div()

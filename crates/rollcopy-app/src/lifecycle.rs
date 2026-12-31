@@ -125,18 +125,9 @@ impl MainView {
                             .on_click(cx.listener(|this, _, window, cx| this.quit(window, cx))),
                     ),
             );
-        Some(
-            div()
-                .id("quit-backdrop")
-                .absolute()
-                .inset_0()
-                .bg(hsla(0., 0., 0., 0.45))
-                .flex()
-                .items_center()
-                .justify_center()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(card)
-                .into_any_element(),
-        )
+        Some(crate::widgets::overlay(
+            "quit-backdrop",
+            card.into_any_element(),
+        ))
     }
 }

@@ -29,7 +29,7 @@ impl MainView {
     ) {
         let win_h = window.viewport_size().height / px(1.);
         let y = ev.event.position.y / px(1.);
-        // Keep at least half the window for the library.
+        // Keep at least 40% of the window for the library.
         let max = (win_h * 0.6).max(PANEL_MIN_H);
         // The status bar sits below the panel.
         let below = PANEL_CHROME_H + crate::status_bar::STATUS_BAR_H;
@@ -226,7 +226,7 @@ impl MainView {
                                 .icon(IconName::FolderOpen)
                                 .tooltip("Open the Save-to folder")
                                 .on_click(cx.listener(move |_, _, _, cx| {
-                                    spawn_open(dest.clone());
+                                    crate::desktop::open(&dest);
                                     cx.stop_propagation();
                                 })),
                         )

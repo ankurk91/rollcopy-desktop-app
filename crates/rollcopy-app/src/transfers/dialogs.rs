@@ -10,6 +10,7 @@ use gpui_kit::*;
 use rollcopy_library::Asset;
 use rollcopy_queue::QueueCommand;
 
+use crate::format::{human_size, plural};
 use crate::view::{MainView, btn, muted};
 
 use super::*;
@@ -35,8 +36,8 @@ impl MainView {
             .count();
         let dest = self.dest_root().map(|d| tilde(&d)).unwrap_or_default();
         let mut body = format!(
-            "{n} item{} ({}) will be copied to {dest}.",
-            if n == 1 { "" } else { "s" },
+            "{} ({}) will be copied to {dest}.",
+            plural(n, "item"),
             human_size(bytes)
         );
         if already > 0 {
@@ -59,10 +60,11 @@ impl MainView {
                 .border_color(theme.border)
                 .bg(theme.background)
                 .shadow_lg()
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(format!(
-                    "Copy all {n} item{}?",
-                    if n == 1 { "" } else { "s" }
-                )))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(format!("Copy all {}?", plural(n, "item"))),
+                )
                 .child(muted(body, &theme))
                 .child(
                     h_flex()
@@ -88,7 +90,7 @@ impl MainView {
                                 })),
                         ),
                 );
-        Some(crate::about::overlay(
+        Some(crate::widgets::overlay(
             "copy-all-backdrop",
             card.into_any_element(),
         ))
@@ -190,19 +192,9 @@ impl MainView {
                     ),
             );
 
-        Some(
-            div()
-                .id("conflict-backdrop")
-                .absolute()
-                .inset_0()
-                .bg(hsla(0., 0., 0., 0.45))
-                .flex()
-                .items_center()
-                .justify_center()
-                // Swallow clicks so the grid behind doesn't react.
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(card)
-                .into_any_element(),
-        )
+        Some(crate::widgets::overlay(
+            "conflict-backdrop",
+            card.into_any_element(),
+        ))
     }
 }

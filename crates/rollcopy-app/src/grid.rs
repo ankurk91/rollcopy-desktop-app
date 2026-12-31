@@ -52,17 +52,22 @@ const HEADER_H: f32 = 44.;
 pub(crate) const PAD: f32 = 16.;
 
 impl MainView {
-    /// Tiles per row for the current window width.
     /// Tiles per row and tile size for the current window. The grid takes
     /// the preview pane's room when the pane is closed.
     fn grid_layout(&self, window: &Window) -> (usize, f32) {
+        layout(self.pane_width(window), self.tile_target)
+    }
+
+    /// Width between the centre pane's side paddings, which take the preview
+    /// pane's room when it's closed.
+    fn pane_width(&self, window: &Window) -> f32 {
         let width = window.viewport_size().width / px(1.);
         let preview = if self.preview_open {
             self.preview_w
         } else {
             0.
         };
-        layout(width - LEFT_W - preview - 2. * PAD, self.tile_target)
+        width - LEFT_W - preview - 2. * PAD
     }
 
     /// Changes the thumbnail size by `steps` (0 = back to the default),
@@ -118,15 +123,10 @@ impl MainView {
         .inset_0()
     }
 
-    /// Width of the centre pane's content (between its side paddings).
+    /// Width of the centre pane's content (between its side paddings), at
+    /// least 200 px.
     fn content_width(&self, window: &Window) -> f32 {
-        let width = window.viewport_size().width / px(1.);
-        let preview = if self.preview_open {
-            self.preview_w
-        } else {
-            0.
-        };
-        (width - LEFT_W - preview - 2. * PAD).max(200.)
+        self.pane_width(window).max(200.)
     }
 
     pub(crate) fn render_grid(
@@ -382,7 +382,7 @@ impl MainView {
                     .pb(px(1.))
                     .text_sm()
                     .text_color(theme.muted_foreground)
-                    .child(format!("{n} item{}", if n == 1 { "" } else { "s" })),
+                    .child(crate::format::plural(n, "item")),
             )
             .child(div().flex_1())
             .child(
@@ -498,9 +498,7 @@ impl MainView {
                 )
             })
             .when(a.kind == MediaKind::Video, |d| {
-                let time = a
-                    .duration_secs
-                    .map(|s| format!("{}:{:02}", s as u64 / 60, s as u64 % 60));
+                let time = a.duration_secs.map(crate::format::clock);
                 d.child(
                     h_flex()
                         .absolute()
@@ -602,7 +600,7 @@ impl MainView {
     }
 
     /// Click, Ctrl+click, Shift+click selection (PLAN §6). A double-click
-    /// opens the item in the system viewer.
+    /// opens a photo in the viewer and a video in the system's player.
     pub(crate) fn click_tile(&mut self, pos: usize, mods: Modifiers, clicks: usize) {
         let Some(&idx) = self.visible.get(pos) else {
             return;

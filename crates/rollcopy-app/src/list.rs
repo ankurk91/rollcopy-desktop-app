@@ -76,18 +76,18 @@ impl MainView {
 
         let taken = a
             .captured_local()
-            .map(|d| d.format("%-d %b %Y %H:%M").to_string())
+            .map(|d| d.format(crate::format::TAKEN).to_string())
             .unwrap_or_else(|| "Undated".into());
         let size = match (a.width, a.height, a.kind, a.duration_secs) {
             (_, _, MediaKind::Video, Some(s)) => {
-                format!("▶ {}:{:02}", s as u64 / 60, s as u64 % 60)
+                format!("▶ {}", crate::format::clock(s))
             }
             (Some(w), Some(h), _, _) => format!("{w} × {h}"),
             _ => String::new(),
         };
         let file = a
             .original_size
-            .map(crate::transfers::human_size)
+            .map(crate::format::human_size)
             .unwrap_or_default();
         let mut tags = Vec::new();
         if a.live_photo {

@@ -326,7 +326,10 @@ impl MainView {
                         })),
                 ),
             );
-        Some(overlay("about-backdrop", card.into_any_element()))
+        Some(crate::widgets::overlay(
+            "about-backdrop",
+            card.into_any_element(),
+        ))
     }
 
     pub(crate) fn render_shortcuts(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -394,7 +397,10 @@ impl MainView {
                         })),
                 ),
             );
-        Some(overlay("shortcuts-backdrop", card.into_any_element()))
+        Some(crate::widgets::overlay(
+            "shortcuts-backdrop",
+            card.into_any_element(),
+        ))
     }
 
     pub(crate) fn render_update_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -494,7 +500,10 @@ impl MainView {
                         })),
                 ),
         );
-        Some(overlay("update-backdrop", card.into_any_element()))
+        Some(crate::widgets::overlay(
+            "update-backdrop",
+            card.into_any_element(),
+        ))
     }
 
     /// Small banner after a startup check found an update.
@@ -633,18 +642,4 @@ pub(crate) fn render_onedrive_banner(cx: &App) -> Option<AnyElement> {
             )
             .into_any_element(),
     )
-}
-
-pub(crate) fn overlay(id: &'static str, card: AnyElement) -> AnyElement {
-    div()
-        .id(id)
-        .absolute()
-        .inset_0()
-        .bg(hsla(0., 0., 0., 0.45))
-        .flex()
-        .items_center()
-        .justify_center()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(card)
-        .into_any_element()
 }

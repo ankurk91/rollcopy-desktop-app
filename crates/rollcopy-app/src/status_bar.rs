@@ -15,7 +15,7 @@ use gpui_kit::*;
 use rollcopy_device::Phase;
 use rollcopy_library::{Asset, MediaKind, Source};
 
-use crate::transfers::human_size;
+use crate::format::{human_size, plural};
 use crate::view::{LibState, MainView};
 
 /// Height of the bar; the transfer dock's resize counts it.
@@ -111,10 +111,6 @@ impl Tally {
         }
         parts.join(" · ")
     }
-}
-
-fn plural(n: usize, word: &str) -> String {
-    format!("{n} {word}{}", if n == 1 { "" } else { "s" })
 }
 
 /// How long a message stays: longer ones get time to be read.

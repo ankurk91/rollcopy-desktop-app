@@ -61,7 +61,11 @@ impl Overall {
 
     /// "1.2 GB of 3.4 GB · about 4 min left".
     pub(crate) fn label(&self) -> String {
-        let mut s = format!("{} of {}", human_size(self.done), human_size(self.total));
+        let mut s = format!(
+            "{} of {}",
+            crate::format::human_size(self.done),
+            crate::format::human_size(self.total)
+        );
         if let Some(left) = self.left {
             s.push_str(&format!(" · about {} left", left_label(left)));
         }
@@ -188,26 +192,6 @@ pub(crate) fn headline(
     }
 }
 
-pub(crate) fn human_size(bytes: u64) -> String {
-    let b = bytes as f64;
-    if b >= 1e9 {
-        format!("{:.2} GB", b / 1e9)
-    } else if b >= 1e6 {
-        format!("{:.1} MB", b / 1e6)
-    } else {
-        format!("{:.0} KB", (b / 1e3).max(1.))
-    }
-}
-
-pub(super) fn spawn_open(path: PathBuf) {
-    // Reap the child on a thread so it doesn't linger as a zombie.
-    std::thread::spawn(move || {
-        let _ = std::process::Command::new(crate::desktop::OPENER)
-            .arg(crate::desktop::opener_arg(&path))
-            .status();
-    });
-}
-
 pub(super) fn tilde(p: &Path) -> String {
     if let Some(home) = std::env::var_os("HOME")
         && let Ok(rest) = p.strip_prefix(&home)
@@ -251,7 +235,7 @@ pub(crate) fn state_label(s: &JobState, progress: Option<(u64, u64)>) -> String 
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that would bring in gpui's own `test` macro.
-    use super::{JobState, human_size, state_label};
+    use super::{JobState, state_label};
 
     fn row(state: JobState, size: u64, progress: Option<(u64, u64)>) -> super::TransferRow {
         super::TransferRow {
@@ -307,7 +291,6 @@ mod tests {
             state_label(&JobState::Reading, Some((50, 200))),
             "Reading 25%"
         );
-        assert_eq!(human_size(23_600_000), "23.6 MB");
         use std::time::Duration;
         assert_eq!(super::took_label(Duration::from_millis(820)), "0.8 s");
         assert_eq!(super::took_label(Duration::from_secs(14)), "14 s");
