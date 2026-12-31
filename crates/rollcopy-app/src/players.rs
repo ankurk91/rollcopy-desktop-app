@@ -11,8 +11,10 @@
 //! Windows plays H.264 out of the box, but HEVC needs the *HEVC Video
 //! Extensions* from the Microsoft Store, which many PCs lack (audit #8).
 
-#[cfg(not(windows))]
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+mod linux;
+#[cfg(windows)]
+mod windows;
 
 /// MIME type of a file name, for the types Rollcopy opens (as `xdg-mime`
 /// names them; Windows uses it to tell videos from photos).
@@ -46,92 +48,6 @@ pub(crate) fn has_own_decoders(desktop_id: &str) -> bool {
     .any(|p| id.contains(p))
 }
 
-/// The desktop file id (`org.gnome.Showtime.desktop`) of the default app
-/// for a MIME type, if one is set.
-#[cfg(not(windows))]
-pub(crate) fn default_app(mime: &str) -> Option<String> {
-    let out = std::process::Command::new("xdg-mime")
-        .args(["query", "default", mime])
-        .output()
-        .ok()?;
-    let id = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    (!id.is_empty()).then_some(id)
-}
-
-#[cfg(not(windows))]
-fn data_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if let Some(home) = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-    {
-        dirs.push(home);
-    }
-    let system =
-        std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".to_owned());
-    dirs.extend(
-        system
-            .split(':')
-            .filter(|d| !d.is_empty())
-            .map(PathBuf::from),
-    );
-    dirs
-}
-
-/// The app's display name (`Videos`), from its desktop file.
-#[cfg(not(windows))]
-pub(crate) fn app_name(desktop_id: &str) -> Option<String> {
-    data_dirs().into_iter().find_map(|d| {
-        let text = std::fs::read_to_string(d.join("applications").join(desktop_id)).ok()?;
-        name_from_desktop_file(&text)
-    })
-}
-
-/// `Name=` of the `[Desktop Entry]` group (the untranslated one).
-#[cfg(not(windows))]
-fn name_from_desktop_file(text: &str) -> Option<String> {
-    let mut in_entry = false;
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_entry = line == "[Desktop Entry]";
-        } else if in_entry && let Some(name) = line.strip_prefix("Name=") {
-            return Some(name.trim().to_owned());
-        }
-    }
-    None
-}
-
-/// Whether GStreamer has the libav plugin, which decodes H.264, HEVC and
-/// AAC. Checked by plugin file, since `gst-inspect-1.0` isn't always
-/// installed.
-#[cfg(not(windows))]
-pub(crate) fn gstreamer_has_libav() -> bool {
-    gstreamer_has_libav_in(&gst_plugin_dirs())
-}
-
-#[cfg(not(windows))]
-fn gst_plugin_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = std::env::var("GST_PLUGIN_SYSTEM_PATH_1_0")
-        .ok()
-        .map(|p| p.split(':').map(PathBuf::from).collect())
-        .unwrap_or_default();
-    for lib in ["/usr/lib", "/usr/lib64", "/usr/local/lib"] {
-        dirs.push(Path::new(lib).join("gstreamer-1.0"));
-        if let Ok(entries) = std::fs::read_dir(lib) {
-            for e in entries.flatten() {
-                dirs.push(e.path().join("gstreamer-1.0"));
-            }
-        }
-    }
-    dirs
-}
-
-#[cfg(not(windows))]
-fn gstreamer_has_libav_in(dirs: &[PathBuf]) -> bool {
-    dirs.iter().any(|d| d.join("libgstlibav.so").exists())
-}
-
 /// What to tell the user after asking the system to open `name`: an
 /// error if no app is set for it, or a hint if the app probably can't
 /// play iPhone video.
@@ -143,60 +59,16 @@ pub(crate) enum Check {
     NoApp { error: String },
 }
 
-pub(crate) fn check(name: &str) -> Check {
-    // Windows has Photos and Media Player, and asks which app to use when
-    // none is set; only HEVC may be missing.
-    #[cfg(windows)]
-    {
-        windows_check(
-            name,
-            win::hevc_extension_installed(),
-            win::default_prog_id(name).as_deref(),
-        )
-    }
-    #[cfg(not(windows))]
-    linux_check(name)
-}
+#[cfg(unix)]
+pub(crate) use linux::check;
+#[cfg(windows)]
+pub(crate) use windows::check;
 
-#[cfg(not(windows))]
-fn linux_check(name: &str) -> Check {
-    // Inside Flatpak the host's apps and codecs can't be seen; the portal
-    // asks the desktop which app to use.
-    if crate::flatpak::active() {
-        return Check::Fine { app: None };
-    }
-    let Some(mime) = mime_for(name) else {
-        return Check::Fine { app: None };
-    };
-    let Some(id) = default_app(mime) else {
-        let what = if mime.starts_with("video/") {
-            "videos"
-        } else {
-            "photos"
-        };
-        let ext = name.rsplit_once('.').map_or("", |(_, e)| e);
-        return Check::NoApp {
-            error: format!(
-                "no app is set to open .{ext} {what}. Install one, for example VLC: sudo apt install vlc"
-            ),
-        };
-    };
-    let app = app_name(&id);
-    if mime.starts_with("video/") && !has_own_decoders(&id) && !gstreamer_has_libav() {
-        return Check::MayNotPlay {
-            app,
-            hint: "this player is missing the video decoders iPhone and app videos need. \
-                   Install them with sudo apt install gstreamer1.0-libav, or use VLC."
-                .to_owned(),
-        };
-    }
-    Check::Fine { app }
-}
-
-/// [`check`] on Windows: a hint for videos when neither the HEVC
+/// The check on Windows: a hint for videos when neither the HEVC
 /// extension nor a player with its own decoders is there. `prog_id` is
 /// the default app for the file's extension (`VLC.mp4`), if one is set.
-#[cfg_attr(not(windows), allow(dead_code))]
+// Pure, so its test runs on Linux too.
+#[cfg_attr(unix, allow(dead_code))]
 fn windows_check(name: &str, hevc_installed: bool, prog_id: Option<&str>) -> Check {
     let is_video = mime_for(name).is_some_and(|m| m.starts_with("video/"));
     let own_decoders = prog_id.is_some_and(|id| {
@@ -215,37 +87,6 @@ fn windows_check(name: &str, hevc_installed: bool, prog_id: Option<&str>) -> Che
                HEVC Video Extensions from the Microsoft Store, or VLC: \
                winget install -e --id VideoLAN.VLC"
             .to_owned(),
-    }
-}
-
-#[cfg(windows)]
-mod win {
-    use windows_registry::CURRENT_USER;
-
-    /// Store apps installed for this user, one subkey per package
-    /// (`Microsoft.HEVCVideoExtension_2.1…_x64__8wekyb3d8bbwe`). The paid
-    /// extension and the free one PC makers ship differ by a final `s`.
-    const PACKAGES: &str = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
-
-    pub(super) fn hevc_extension_installed() -> bool {
-        CURRENT_USER.open(PACKAGES).ok().is_some_and(|key| {
-            key.keys()
-                .is_ok_and(|mut names| names.any(|n| n.starts_with("Microsoft.HEVCVideoExtension")))
-        })
-    }
-
-    /// The default app the user picked for this file's extension.
-    pub(super) fn default_prog_id(name: &str) -> Option<String> {
-        let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
-        let base = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{ext}");
-        // Newer Windows 11 builds keep the choice under `UserChoiceLatest`.
-        ["UserChoiceLatest", "UserChoice"].iter().find_map(|sub| {
-            CURRENT_USER
-                .open(format!(r"{base}\{sub}"))
-                .ok()?
-                .get_string("ProgId")
-                .ok()
-        })
     }
 }
 
@@ -311,23 +152,5 @@ mod tests {
         ));
         assert!(!has_own_decoders("org.gnome.Showtime.desktop"));
         assert!(!has_own_decoders("org.gnome.Totem.desktop"));
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn desktop_file_name() {
-        let text = "[Desktop Entry]\nName[de]=Videos\nName=Videos\nExec=x\n[Desktop Action new]\nName=New\n";
-        assert_eq!(name_from_desktop_file(text), Some("Videos".to_owned()));
-        assert_eq!(name_from_desktop_file("[Other]\nName=X\n"), None);
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn libav_plugin_detection() {
-        let dir = tempfile::tempdir().unwrap();
-        let dirs = vec![dir.path().to_path_buf()];
-        assert!(!gstreamer_has_libav_in(&dirs));
-        std::fs::write(dir.path().join("libgstlibav.so"), b"").unwrap();
-        assert!(gstreamer_has_libav_in(&dirs));
     }
 }

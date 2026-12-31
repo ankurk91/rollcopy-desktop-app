@@ -17,9 +17,7 @@ pub(super) async fn open_file(
 ) -> Result<(Option<String>, Option<String>), DeviceError> {
     // HEIC is shown as a JPG: many image viewers (Mint's Xviewer among
     // them) can't read HEIC at all.
-    let is_heic = name
-        .rsplit_once('.')
-        .is_some_and(|(_, e)| e.eq_ignore_ascii_case("heic") || e.eq_ignore_ascii_case("heif"));
+    let is_heic = crate::players::mime_for(name) == Some("image/heic");
     let shown_name = if is_heic {
         format!("{}.jpg", name.rsplit_once('.').map_or(name, |(s, _)| s))
     } else {
