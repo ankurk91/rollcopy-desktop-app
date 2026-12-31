@@ -300,7 +300,7 @@ pub fn spawn(paths: CachePaths) -> Worker {
                 tokio::spawn(crate::instance::serve(paths.state.clone(), ev_tx.clone()));
                 #[cfg(unix)]
                 start_tray(tray_rx, ev_tx.clone());
-                // Windows' tray lives on the UI thread (`tray_windows.rs`).
+                // Windows' tray lives on the UI thread (`tray::windows`).
                 #[cfg(windows)]
                 drop(tray_rx);
                 let queue = start_queue(&paths, ev_tx.clone());
@@ -328,24 +328,16 @@ pub fn spawn(paths: CachePaths) -> Worker {
     }
 }
 
-/// Starts the tray icon and forwards its menu actions to the UI.
+/// Starts the tray icon; its clicks and menu choices go to the UI as
+/// [`Event::Tray`].
 #[cfg(unix)]
 fn start_tray(
     updates: async_channel::Receiver<crate::tray::TrayState>,
     tx: async_channel::Sender<Event>,
 ) {
-    let (act_tx, act_rx) = async_channel::unbounded();
-    let tx2 = tx.clone();
     tokio::spawn(async move {
-        let ok = crate::tray::run(updates, act_tx).await;
-        let _ = tx2.send(Event::TrayAvailable(ok)).await;
-    });
-    tokio::spawn(async move {
-        while let Ok(a) = act_rx.recv().await {
-            if tx.send(Event::Tray(a)).await.is_err() {
-                break;
-            }
-        }
+        let ok = crate::tray::run(updates, tx.clone()).await;
+        let _ = tx.send(Event::TrayAvailable(ok)).await;
     });
 }
 
