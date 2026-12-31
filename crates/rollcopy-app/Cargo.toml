@@ -76,7 +76,7 @@ files: HEIC becomes JPG and MOV becomes MP4, arranged by date. Read-only \
 towards the phone."""
 section = "graphics"
 priority = "optional"
-# $auto adds the shared libraries the binary links (e.g. libde265).
+# $auto adds the shared libraries the binary links (e.g. libxkbcommon).
 depends = "$auto, usbmuxd, ffmpeg"
 assets = [
     ["target/release/rollcopy", "usr/bin/", "755"],

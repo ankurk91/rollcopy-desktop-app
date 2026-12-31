@@ -1,9 +1,8 @@
-//! HEIC decoding with heifer, a pure-Rust decoder (Windows, where there's no
-//! libheif). Like the libheif path it applies the stored rotation and
-//! mirroring, and keeps the colour profile and EXIF. On real iPhone photos
-//! it matched libheif in size, ICC and EXIF; pixels differ only as much as
-//! libheif's own chroma upsampling settings differ from each other
-//! (docs/NOTES.md).
+//! HEIC decoding with heifer, a pure-Rust decoder. It applies the stored
+//! rotation and mirroring; the colour profile and EXIF are kept. On real
+//! iPhone photos it matched libheif in size, ICC, EXIF and brightness;
+//! colour differs slightly at sharp edges, where each fills in the
+//! half-resolution colour planes its own way (docs/NOTES.md).
 
 use std::borrow::Cow;
 use std::path::Path;

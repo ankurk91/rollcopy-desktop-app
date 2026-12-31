@@ -1,5 +1,5 @@
-//! HEIC → JPG on every platform, with each platform's decoder (libheif on
-//! Linux, heifer on Windows), from a tiny synthetic image in the repo.
+//! HEIC → JPG through the public API, from a tiny synthetic image in the
+//! repo.
 
 use std::path::Path;
 

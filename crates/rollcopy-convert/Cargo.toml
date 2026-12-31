@@ -14,20 +14,11 @@ workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 thiserror = "2"
 
-# HEIC decoder: libheif on Linux, heifer (pure Rust, no C toolchain) on
-# Windows (GitHub issue #2). Pinned exactly: both are young or fast-moving.
-[target.'cfg(windows)'.dependencies]
+# HEIC decoder: heifer, pure Rust (no C toolchain, `forbid(unsafe_code)`),
+# on Linux and Windows. Pinned exactly: it's young and fast-moving.
 heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
-
-[target.'cfg(unix)'.dependencies]
-# Bundled libheif 1.23 (built with cmake against the system libde265 HEVC
-# decoder). The system libheif 1.17.6 could not open about a third of the
-# iOS 27 HEICs tested ("Non-existing item ID referenced", portrait/depth photos).
-libheif-rs = { version = "=3.0.0", default-features = false, features = ["embedded-libheif", "v1_23"] }
 
 [dev-dependencies]
 # Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
 sysinfo = { version = "0.31", default-features = false, features = ["system"] }
 tempfile = "3"
-# Linux tests also run the Windows decoder.
-heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
