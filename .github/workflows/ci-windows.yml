@@ -2,10 +2,13 @@ name: CI (Windows)
 
 # The Windows counterpart of ci-linux.yml, on the same events. Formatting is
 # checked there only. Packages (zip, installer) are built by release.yml.
+# Not for changes that only touch Markdown or docs/.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:

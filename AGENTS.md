@@ -21,7 +21,7 @@ crates/rollcopy-cli      headless CLI for testing the crates above
 packaging/icons          app and tray icons (SVG; rollcopy.ico for Windows)
 packaging/linux          .desktop, metainfo, install script, AppImage/portable/CI helpers
 packaging/windows        Inno Setup installer script
-.github/workflows        ci-linux, ci-windows (pushes to main, PRs); release (vX.Y.Z tags); flatpark
+.github/workflows        ci-linux, ci-windows (pushes to main, PRs; not docs-only); release (vX.Y.Z tags); flatpark
 ```
 
 ## Commands

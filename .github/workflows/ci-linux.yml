@@ -1,9 +1,12 @@
 name: CI (Linux)
 
+# Not for changes that only touch Markdown or docs/.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
