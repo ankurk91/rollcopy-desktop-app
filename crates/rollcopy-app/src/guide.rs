@@ -18,9 +18,36 @@ const APPLE_DEVICES_STORE: &str = "ms-windows-store://pdp/?ProductId=9NP83LWLPZ9
 /// The same app through winget (checked on Windows 11).
 const INSTALL_APPLE_DEVICES: &str = "winget install -e --id 9NP83LWLPZ9K --source msstore";
 
+/// An install command in a code box, with a Copy button.
+fn command_row(cmd: &'static str, theme: &gpui_kit::component::Theme) -> Div {
+    h_flex()
+        .gap_2()
+        .items_center()
+        .child(
+            div()
+                .px_3()
+                .py_1()
+                .rounded_md()
+                .bg(theme.muted)
+                .font_family(crate::theme::MONO_FONT)
+                .text_sm()
+                .child(cmd),
+        )
+        .child(
+            btn("copy-install")
+                .small()
+                .outline()
+                .icon(IconName::Copy)
+                .label("Copy")
+                .on_click(move |_, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(cmd.to_owned()))
+                }),
+        )
+}
+
 pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElement {
     match phase {
-        Phase::UsbmuxdMissing if cfg!(windows) => {
+        Phase::PhoneServiceMissing if cfg!(windows) => {
             let theme = cx.theme().clone();
             guide_with(
                 IconName::Smartphone,
@@ -29,33 +56,9 @@ pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElem
                  the Apple Devices app (or iTunes). If it's installed, open it from the Start \
                  menu. If not, install it from the Microsoft Store or with this command, open \
                  it once, then plug your iPhone in.",
-                h_flex()
-                    .gap_2()
-                    .items_center()
+                command_row(INSTALL_APPLE_DEVICES, &theme)
                     .flex_wrap()
                     .justify_center()
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .rounded_md()
-                            .bg(theme.muted)
-                            .font_family(crate::theme::MONO_FONT)
-                            .text_sm()
-                            .child(INSTALL_APPLE_DEVICES),
-                    )
-                    .child(
-                        btn("copy-install")
-                            .small()
-                            .outline()
-                            .icon(IconName::Copy)
-                            .label("Copy")
-                            .on_click(|_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                    INSTALL_APPLE_DEVICES.to_owned(),
-                                ))
-                            }),
-                    )
                     .child(
                         btn("open-store")
                             .small()
@@ -67,37 +70,13 @@ pub(crate) fn render_guide(phase: &Phase, cx: &mut Context<MainView>) -> AnyElem
                 cx,
             )
         }
-        Phase::UsbmuxdMissing => {
+        Phase::PhoneServiceMissing => {
             let theme = cx.theme().clone();
             guide_with(
                 IconName::Terminal,
                 "Install usbmuxd",
                 "Rollcopy needs the usbmuxd service to talk to your iPhone. Install it, then plug your iPhone in.",
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .child(
-                        div()
-                            .px_3()
-                            .py_1()
-                            .rounded_md()
-                            .bg(theme.muted)
-                            .font_family(crate::theme::MONO_FONT)
-                            .text_sm()
-                            .child(INSTALL_USBMUXD),
-                    )
-                    .child(
-                        btn("copy-install")
-                            .small()
-                            .outline()
-                            .icon(IconName::Copy)
-                            .label("Copy")
-                            .on_click(|_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                    INSTALL_USBMUXD.to_owned(),
-                                ))
-                            }),
-                    )
+                command_row(INSTALL_USBMUXD, &theme)
                     .into_any_element(),
                 cx,
             )

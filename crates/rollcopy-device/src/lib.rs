@@ -1,4 +1,5 @@
-//! iPhone access over usbmuxd + lockdown + AFC: device listing, connection
+//! iPhone access over the phone service (usbmuxd on Linux, Apple Mobile
+//! Device Service on Windows) + lockdown + AFC: device listing, connection
 //! state, device info, and read-only file access. No UI dependency.
 //!
 //! Read-only towards the phone (PLAN §2a): nothing in this crate's public API
@@ -17,4 +18,4 @@ mod watch;
 pub use error::{DeviceError, Result};
 pub use media::{EntryKind, MediaFs, MediaRead, Stat};
 pub use session::{DeviceInfo, DeviceRef, Session, list_devices, pair};
-pub use watch::{NoDeviceHint, Phase, apple_usb_present, usbmuxd_installed, watch};
+pub use watch::{NoDeviceHint, Phase, apple_usb_present, phone_service_installed, watch};

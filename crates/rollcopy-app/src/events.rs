@@ -475,7 +475,7 @@ pub(crate) fn dev_repeat(library: &mut Library) {
 /// Short phase name for the log (stderr).
 pub(crate) fn phase_label(p: &Phase) -> &'static str {
     match p {
-        Phase::UsbmuxdMissing => "usbmuxd-missing",
+        Phase::PhoneServiceMissing => "usbmuxd-missing",
         Phase::NoDevice { hint: None } => "no-device",
         Phase::NoDevice {
             hint: Some(NoDeviceHint::Flaky),

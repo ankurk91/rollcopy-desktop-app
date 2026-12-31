@@ -69,7 +69,7 @@ impl MainView {
         // length.
         let device = match &self.phase {
             Phase::Ready { info } => self.render_device_card(info, cx).into_any_element(),
-            Phase::NoDevice { .. } | Phase::UsbmuxdMissing => h_flex()
+            Phase::NoDevice { .. } | Phase::PhoneServiceMissing => h_flex()
                 .h(px(ROW_H))
                 .px_2()
                 .gap_2()

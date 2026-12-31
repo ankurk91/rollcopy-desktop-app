@@ -15,7 +15,9 @@ pub struct DebugInfo {
     pub version: String,
     pub os: String,
     pub desktop: String,
-    pub usbmuxd: String,
+    /// usbmuxd's version (Linux) or Apple Mobile Device Service's state
+    /// (Windows).
+    pub phone_service: String,
     pub ffmpeg: String,
     /// Model and iOS version, or "not connected".
     pub phone: String,
@@ -25,7 +27,7 @@ pub struct DebugInfo {
 /// there (Windows).
 fn phone_service() -> String {
     if cfg!(windows) {
-        let state = if rollcopy_device::usbmuxd_installed() {
+        let state = if rollcopy_device::phone_service_installed() {
             "running"
         } else {
             "not found"
@@ -67,24 +69,30 @@ fn os_name() -> Option<String> {
     })
 }
 
+/// The desktop and session type, e.g. "X-Cinnamon (x11)" (Linux only; the
+/// form's field says so).
+fn desktop_session() -> String {
+    if cfg!(unix) {
+        format!(
+            "{} ({})",
+            std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".into()),
+            std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".into())
+        )
+    } else {
+        "n/a".to_owned()
+    }
+}
+
 impl DebugInfo {
     /// Collects the details. Runs `usbmuxd --version` and `ffmpeg -version`,
     /// so call it off the UI thread when it matters.
     pub fn collect(phone: Option<String>) -> Self {
         let os = os_name().unwrap_or_else(|| "unknown".into());
-        #[cfg(unix)]
-        let desktop = format!(
-            "{} ({})",
-            std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "unknown".into()),
-            std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| "unknown".into())
-        );
-        #[cfg(not(unix))]
-        let desktop = "n/a".to_owned();
         Self {
             version: format!("{} ({})", update::current_version(), crate::about::GIT_HASH),
             os,
-            desktop,
-            usbmuxd: phone_service(),
+            desktop: desktop_session(),
+            phone_service: phone_service(),
             ffmpeg: tool_version("ffmpeg", "-version", |l| {
                 // "ffmpeg version 6.1.1-3ubuntu5 Copyright …" → "6.1.1-3ubuntu5"
                 l.split_whitespace().nth(2).unwrap_or(l).to_owned()
@@ -99,7 +107,7 @@ impl DebugInfo {
             self.version,
             self.os,
             self.desktop,
-            self.usbmuxd,
+            self.phone_service,
             self.ffmpeg,
             self.phone,
             home_relative(
@@ -123,7 +131,9 @@ impl DebugInfo {
             ("os", &self.os),
             ("desktop", &self.desktop),
             ("phone", &self.phone),
-            ("usbmuxd", &self.usbmuxd),
+            // The form's field id predates Windows; renaming it would break
+            // links from older versions.
+            ("usbmuxd", &self.phone_service),
             ("ffmpeg", &self.ffmpeg),
         ] {
             let value: String = value.chars().take(MAX_VALUE).collect();
@@ -212,7 +222,7 @@ mod tests {
             version: "0.1.0 (abc1234)".into(),
             os: "Ubuntu 24.04.1 LTS".into(),
             desktop: "GNOME (wayland)".into(),
-            usbmuxd: "usbmuxd 1.1.1".into(),
+            phone_service: "usbmuxd 1.1.1".into(),
             ffmpeg: "6.1.1-3ubuntu5".into(),
             phone: "iPhone 15 on iOS 26.1 (23B85)".into(),
         }
@@ -236,7 +246,7 @@ mod tests {
         i.os = long.clone();
         i.desktop = long.clone();
         i.phone = long.clone();
-        i.usbmuxd = long.clone();
+        i.phone_service = long.clone();
         i.ffmpeg = long;
         let url = i.issue_url();
         assert!(url.len() <= MAX_URL, "{}", url.len());

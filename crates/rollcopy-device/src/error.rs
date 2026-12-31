@@ -5,13 +5,14 @@ use idevice::IdeviceError;
 /// one "next step" for the user.
 #[derive(Debug, thiserror::Error)]
 pub enum DeviceError {
-    /// The usbmuxd socket isn't there or refuses connections. It only exists
-    /// while an Apple device is plugged in (udev starts the daemon on demand),
-    /// so this alone does not mean usbmuxd is missing.
+    /// The phone service doesn't answer. On Linux usbmuxd's socket only
+    /// exists while an Apple device is plugged in (udev starts the daemon on
+    /// demand), so this alone does not mean usbmuxd is missing. On Windows
+    /// Apple Mobile Device Service isn't running or isn't installed.
     #[error("the phone service is not reachable ({0})")]
-    UsbmuxdUnavailable(String),
+    PhoneServiceUnavailable(String),
 
-    /// The requested device is not (or no longer) listed by usbmuxd.
+    /// The requested device is not (or no longer) listed by the phone service.
     #[error("device is not connected")]
     NotConnected,
 
@@ -61,7 +62,7 @@ impl DeviceError {
     pub fn is_connection_problem(&self) -> bool {
         matches!(
             self,
-            Self::UsbmuxdUnavailable(_)
+            Self::PhoneServiceUnavailable(_)
                 | Self::NotConnected
                 | Self::NotPaired
                 | Self::StalePairing
@@ -94,3 +95,15 @@ impl From<IdeviceError> for DeviceError {
 }
 
 pub type Result<T> = std::result::Result<T, DeviceError>;
+
+/// Runs `fut`, giving up after `limit`: a phone that stops answering counts
+/// as disconnected, with the message `timed_out` gives.
+pub(crate) async fn timed<T>(
+    limit: std::time::Duration,
+    timed_out: impl FnOnce() -> String,
+    fut: impl Future<Output = Result<T>>,
+) -> Result<T> {
+    tokio::time::timeout(limit, fut)
+        .await
+        .unwrap_or_else(|_| Err(DeviceError::Disconnected(timed_out())))
+}

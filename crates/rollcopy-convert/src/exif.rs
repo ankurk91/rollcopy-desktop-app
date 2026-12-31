@@ -1,5 +1,5 @@
 //! Minimal EXIF handling for HEIC → JPG: unwrap HEIF's EXIF block and reset
-//! the orientation tag. libheif already rotates the pixels while decoding,
+//! the orientation tag. the HEIC decoder already rotates the pixels while decoding,
 //! so keeping the original orientation would make viewers rotate twice.
 
 const ORIENTATION_TAG: u16 = 0x0112;

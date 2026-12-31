@@ -419,7 +419,8 @@ const GPU_TONEMAP: &str = "libplacebo=tonemapping=hable:colorspace=bt709:\
 color_primaries=bt709:color_trc=bt709:range=tv:format=nv12,hwupload";
 
 /// The render node to use for GPU encoding, if a quick trial encode works
-/// there. Checked once per run; `ROLLCOPY_NO_GPU` turns it off.
+/// there. Checked once per run; `ROLLCOPY_NO_GPU` turns it off. Linux only
+/// (`/dev/dri`, VA-API); elsewhere there's no such folder and it's `None`.
 fn gpu_device() -> Option<PathBuf> {
     static DEVICE: OnceLock<Option<PathBuf>> = OnceLock::new();
     DEVICE
@@ -496,7 +497,6 @@ mod tests {
         assert!(err.to_string().contains("without finishing"), "{err}");
     }
 
-    #[cfg(unix)]
     /// Audit NEW-03: cancelling kills a running tool at once.
     #[cfg(unix)]
     #[test]
