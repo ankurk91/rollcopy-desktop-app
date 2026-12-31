@@ -1,6 +1,6 @@
-//! HEIC → JPG (PLAN §7.2): decode with libheif on Linux or heifer on
-//! Windows (both apply the rotation and mirroring stored in the file),
-//! encode as JPEG, keep EXIF with the orientation reset, and embed the colour profile so Display P3 photos
+//! HEIC → JPG (PLAN §7.2): decode with heifer (it applies the rotation and
+//! mirroring stored in the file), encode as JPEG, keep EXIF with the
+//! orientation reset, and embed the colour profile so Display P3 photos
 //! don't look washed out.
 
 use std::fs::File;
@@ -24,16 +24,8 @@ pub struct JpegInfo {
     pub has_icc: bool,
 }
 
-// The decoder: libheif on Linux, heifer (pure Rust) on Windows (GitHub
-// issue #2). Linux test builds compile heifer too, so its tests run here.
-#[cfg(any(windows, test))]
-mod heifer_decoder;
-#[cfg(unix)]
-mod libheif;
-#[cfg(windows)]
-pub(crate) use heifer_decoder::decode_heic;
-#[cfg(unix)]
-pub(crate) use libheif::decode_heic;
+mod decode;
+pub(crate) use decode::decode_heic;
 
 /// Writes RGB pixels as a JPEG at `dst` (overwritten), with an optional
 /// colour profile and EXIF, and syncs it to disk.
@@ -120,113 +112,28 @@ pub fn verify_jpeg(path: &Path) -> Result<(u32, u32), ConvertError> {
     Ok((img.width(), img.height()))
 }
 
-// The tests make HEICs with libheif's encoder.
 #[cfg(test)]
-#[cfg(unix)]
 mod tests {
     use super::*;
-    use libheif_rs::{
-        Channel, ColorSpace, CompressionFormat, EncoderQuality, HeifContext, LibHeif, RgbChroma,
-    };
 
-    /// A HEIC made here: left half red, right half blue. `w` odd makes
-    /// libheif pad its rows, so the repacking path runs too. `false` when
-    /// this libheif has no HEVC encoder: the bundled build only gets one
-    /// if x265 is installed (it is here, not on the CI runner). Rollcopy
-    /// itself only decodes.
-    fn make_heic(path: &Path, w: u32, h: u32) -> bool {
-        let lib = LibHeif::new();
-        let Ok(mut enc) = lib.encoder_for_format(CompressionFormat::Hevc) else {
-            return false;
-        };
-        let mut img = libheif_rs::Image::new(w, h, ColorSpace::Rgb(RgbChroma::Rgb)).unwrap();
-        img.create_plane(Channel::Interleaved, w, h, 8).unwrap();
-        {
-            let planes = img.planes_mut();
-            let p = planes.interleaved.unwrap();
-            for y in 0..h as usize {
-                for x in 0..w as usize {
-                    let px = &mut p.data[y * p.stride + x * 3..][..3];
-                    px.copy_from_slice(if x < w as usize / 2 {
-                        &[220, 20, 20]
-                    } else {
-                        &[20, 20, 220]
-                    });
-                }
-            }
-        }
-        enc.set_quality(EncoderQuality::Lossy(90)).unwrap();
-        let mut ctx = HeifContext::new().unwrap();
-        ctx.encode_image(&img, &mut enc, None).unwrap();
-        ctx.write_to_file(path.to_str().unwrap()).unwrap();
-        true
-    }
-
-    /// Converted without copying the frame first (review P3): same size,
-    /// same colours, for packed and padded rows.
+    /// The fixture converts with its colours, and the viewer's smaller
+    /// copy is shrunk from the same pixels.
     #[test]
     fn heic_converts_to_jpeg() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/red-blue.heic");
         let dir = tempfile::tempdir().unwrap();
-        for (w, h) in [(64, 48), (37, 21)] {
-            let src = dir.path().join(format!("IMG_{w}.HEIC"));
-            let dst = dir.path().join(format!("IMG_{w}.JPG"));
-            if !make_heic(&src, w, h) {
-                eprintln!("no HEVC encoder in this libheif (x265 missing); skipping");
-                return;
-            }
-            let info = heic_to_jpeg(&src, &dst, DEFAULT_JPEG_QUALITY).unwrap();
-            assert_eq!((info.width, info.height), (w, h));
-            let out = image::open(&dst).unwrap().to_rgb8();
-            assert_eq!(out.dimensions(), (w, h));
-            let (left, right) = (out.get_pixel(2, h / 2), out.get_pixel(w - 3, h / 2));
-            assert!(left[0] > 150 && left[2] < 100, "{w}: left {left:?}");
-            assert!(right[2] > 150 && right[0] < 100, "{w}: right {right:?}");
+        let dst = dir.path().join("red-blue.jpg");
+        let info = heic_to_jpeg(&src, &dst, DEFAULT_JPEG_QUALITY).unwrap();
+        assert_eq!((info.width, info.height), (64, 48));
+        let out = image::open(&dst).unwrap().to_rgb8();
+        assert_eq!(out.dimensions(), (64, 48));
+        let (left, right) = (out.get_pixel(2, 24), out.get_pixel(61, 24));
+        assert!(left[0] > 150 && left[2] < 100, "left {left:?}");
+        assert!(right[2] > 150 && right[0] < 100, "right {right:?}");
 
-            // The viewer's smaller copy, shrunk from the borrowed pixels.
-            let small = dir.path().join(format!("view_{w}.jpg"));
-            let (sw, sh) = crate::display_jpeg(&src, &small, 16).unwrap();
-            assert_eq!(sw.max(sh), 16, "{w}");
-            assert_eq!(image::open(&small).unwrap().width(), sw);
-        }
-    }
-
-    /// heifer (the Windows decoder) against libheif on real photos, which
-    /// can't be in the repo. Run with a folder of `.heic` files:
-    /// `ROLLCOPY_HEIC_DIR=/path cargo test -p rollcopy-convert -- --ignored`.
-    /// Prints numbers only, never file names.
-    #[test]
-    #[ignore = "needs ROLLCOPY_HEIC_DIR with real HEIC photos"]
-    fn heifer_matches_libheif_on_real_photos() {
-        let dir = std::env::var_os("ROLLCOPY_HEIC_DIR").expect("ROLLCOPY_HEIC_DIR");
-        let mut n = 0;
-        let mut worst = f64::INFINITY;
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
-            if !path
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("heic"))
-            {
-                continue;
-            }
-            let a = super::libheif::decode_heic(&path).unwrap();
-            let b = super::heifer_decoder::decode_heic(&path).unwrap();
-            assert_eq!((a.width, a.height), (b.width, b.height), "#{n}");
-            assert!(a.icc == b.icc, "#{n}: ICC differs");
-            assert!(a.exif == b.exif, "#{n}: EXIF differs");
-            let (pa, pb) = (a.rgb().unwrap(), b.rgb().unwrap());
-            let se: f64 = pa
-                .iter()
-                .zip(pb.iter())
-                .map(|(x, y)| f64::from(x.abs_diff(*y)).powi(2))
-                .sum();
-            let mse = se / pa.len() as f64;
-            let psnr = 10.0 * (255.0f64 * 255.0 / mse.max(1e-9)).log10();
-            worst = worst.min(psnr);
-            // Below this, something other than chroma upsampling differs.
-            assert!(psnr > 38.0, "#{n}: PSNR {psnr:.1} dB");
-            n += 1;
-        }
-        assert!(n > 0, "no .heic files");
-        eprintln!("{n} photos; worst PSNR {worst:.1} dB");
+        let small = dir.path().join("view.jpg");
+        let (sw, sh) = crate::display_jpeg(&src, &small, 16).unwrap();
+        assert_eq!(sw.max(sh), 16);
+        assert_eq!(image::open(&small).unwrap().width(), sw);
     }
 }
