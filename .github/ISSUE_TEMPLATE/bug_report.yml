@@ -37,7 +37,7 @@ body:
   - type: input
     id: desktop
     attributes:
-      label: Desktop and session
+      label: Desktop and session (Linux only)
       placeholder: GNOME (wayland)
   - type: input
     id: usbmuxd

@@ -5,8 +5,9 @@ Notes for AI coding agents working on Rollcopy. Humans: see [README.md](README.m
 ## Project
 
 Desktop app for Linux and Windows (Rust, [gpui](https://github.com/zed-industries/zed) via `gpui-kit`) that
-copies photos and videos from an iPhone over USB. Linux is the main platform; Windows code sits behind
-`#[cfg(windows)]` and must not change Linux behaviour (Windows notes: docs/NOTES.md). The plan and decisions are in [docs/PLAN.md](docs/PLAN.md); findings, gotchas and quirks
+copies photos and videos from an iPhone over USB. Both platforms are supported. Code for one platform
+sits behind `cfg` and must not change the other's behaviour without saying so (Windows notes:
+docs/NOTES.md). The plan and decisions are in [docs/PLAN.md](docs/PLAN.md); findings, gotchas and quirks
 in [docs/NOTES.md](docs/NOTES.md). Read both first.
 
 ```
