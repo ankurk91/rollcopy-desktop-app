@@ -12,7 +12,7 @@ mod events;
 mod filters;
 #[cfg(unix)]
 mod flatpak;
-#[cfg(not(unix))]
+#[cfg(windows)]
 #[path = "flatpak_none.rs"]
 mod flatpak;
 mod format;

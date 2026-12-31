@@ -356,7 +356,7 @@ pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
         b.create(dir)?;
         std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
     b.create(dir)
 }
 
