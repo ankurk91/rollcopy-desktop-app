@@ -37,7 +37,9 @@ semver = "1.0.28"
 # in update.rs instead.
 ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip"] }
 rustls = { version = "0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
-resvg = "0.50.0"
+# Same version as gpui uses, so one copy is built; only the tray icon
+# SVGs are drawn (no text).
+resvg = { version = "0.49", default-features = false }
 futures-lite = "2"
 
 # Linux: the tray (StatusNotifierItem), and D-Bus for notifications, the
@@ -51,7 +53,7 @@ zbus = { version = "5.19.2", default-features = false, features = ["tokio"] }
 tauri-winrt-notification = "0.9"
 tray-icon = { version = "0.29", default-features = false }
 # The taskbar's light/dark setting, for the tray icon's colour.
-windows-registry = "0.6"
+windows-registry = "0.101"
 # A named mutex the installer checks (AppMutex) before replacing or removing Rollcopy.
 single-instance = "0.3.3"
 # No idle sleep while copies run (awake.rs); Linux asks logind itself.

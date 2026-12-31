@@ -663,10 +663,11 @@ async fn cancel_stops_a_running_conversion() {
 fn ffmpeg_writing_to(dir: &Path) -> usize {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let needle = dir.to_string_lossy().into_owned();
-    let mut sys = System::new();
+    let mut sys = System::new().expect("process list");
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
-        ProcessRefreshKind::new().with_cmd(UpdateKind::Always),
+        true,
+        ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
     );
     sys.processes()
         .values()

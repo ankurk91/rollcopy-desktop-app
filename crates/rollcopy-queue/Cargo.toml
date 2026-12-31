@@ -15,7 +15,7 @@ rollcopy-device.workspace = true
 rollcopy-library.workspace = true
 rollcopy-convert.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 tempfile = "3"
 tokio = { version = "1", features = ["fs", "rt", "sync", "macros", "time"] }
 
@@ -30,5 +30,5 @@ winapi-util = "0.1.11"
 
 [dev-dependencies]
 # Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
-sysinfo = { version = "0.31", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }

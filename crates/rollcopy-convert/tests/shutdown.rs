@@ -14,10 +14,11 @@ use rollcopy_convert::{ConvertError, VideoMode, ffmpeg_available, shutdown, to_m
 fn ffmpeg_writing(path: &Path) -> usize {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let needle = path.to_string_lossy().into_owned();
-    let mut sys = System::new();
+    let mut sys = System::new().expect("process list");
     sys.refresh_processes_specifics(
         ProcessesToUpdate::All,
-        ProcessRefreshKind::new().with_cmd(UpdateKind::Always),
+        true,
+        ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
     );
     sys.processes()
         .values()

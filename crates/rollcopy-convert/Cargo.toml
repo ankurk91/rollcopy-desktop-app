@@ -20,5 +20,5 @@ heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
 
 [dev-dependencies]
 # Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
-sysinfo = { version = "0.31", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 tempfile = "3"

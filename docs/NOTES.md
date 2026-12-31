@@ -208,6 +208,10 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   ffmpeg so the video tests run.
 - `rust-version` is 1.100, the oldest tested: gpui uses `drop_guard`, which Rust 1.98 still calls unstable
   (checked 2026-12-30). Builds use current stable.
+- `gpui-kit` is pinned exactly, but its own dependencies (gpui-base, the gpui-fast platform crates) aren't:
+  a plain `cargo update` moves them too (on 2026-12-31 gpui-base 1.0 → 1.2 and a new X11 input-method
+  layer). Update other crates by name and move the gpui family only together with a gpui-kit upgrade.
+- resvg is held at gpui's version, so one copy is built (it only draws the tray icon).
 - One crypto library: `ring`. idevice uses it for pairing TLS, and ureq (update check) gets ring's
   provider in `update.rs`, since ureq 3.6 defaults to aws-lc-rs (C, cmake). rustls 0.23.48 deprecated
   ring's provider (no post-quantum key exchange); if a later rustls drops it, idevice and ureq move
