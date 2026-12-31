@@ -97,8 +97,7 @@ jobs:
           retention-days: 7
 
   # rollcopy.exe in a zip and in an installer. Users install ffmpeg
-  # themselves on Windows, and Apple Devices for the phone service. A
-  # failure here doesn't stop the Linux release.
+  # themselves on Windows, and Apple Devices for the phone service.
   build-windows:
     name: Build Windows packages (zip, installer; Windows Server 2025, x64)
     # GitHub has no x64 Windows 11 runner; Server 2025 shares its 24H2 base.
@@ -155,9 +154,9 @@ jobs:
 
   publish:
     name: Attest and create a draft release
+    # Both builds must succeed: a release always has Linux and Windows files.
     needs: [build-linux, build-windows]
-    # Linux packages alone are enough; the Windows files are added when they built.
-    if: github.ref_type == 'tag' && !cancelled() && needs.build-linux.result == 'success'
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -165,25 +164,22 @@ jobs:
       id-token: write # signing the build provenance
       attestations: write
     steps:
-      - name: Download the packages
+      - name: Download the Linux packages
         uses: actions/download-artifact@v8
         with:
           name: rollcopy-linux
           path: dist
 
       - name: Download the Windows zip and installer
-        if: needs.build-windows.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: rollcopy-windows
           path: dist
 
-      # Again, now with the Windows files when there are some.
+      # Again, now with the Windows files.
       - name: Write SHA256 checksums
         working-directory: dist
-        run: |
-          shopt -s nullglob
-          sha256sum -- *.deb *.AppImage *.tar.gz *.zip *.exe | tee SHA256SUMS
+        run: sha256sum -- *.deb *.AppImage *.tar.gz *.zip *.exe | tee SHA256SUMS
 
       - name: Attest build provenance (verify with `gh attestation verify`)
         uses: actions/attest-build-provenance@v4
@@ -192,12 +188,6 @@ jobs:
             dist/*.deb
             dist/*.AppImage
             dist/*.tar.gz
-
-      - name: Attest the Windows zip and installer
-        if: needs.build-windows.result == 'success'
-        uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: |
             dist/*.zip
             dist/*.exe
 

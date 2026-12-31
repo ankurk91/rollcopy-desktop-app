@@ -317,8 +317,8 @@ Windows 11 VM with USB passthrough.
   of putting an AppUserModelID on the shortcut: a shortcut id the process doesn't also claim splits a
   pinned taskbar button from the running window, and claiming it needs an unsafe Win32 call. The app
   uses that id when the key exists, else PowerShell's (the zip).
-- **Releases** add `rollcopy-<version>-windows-x86_64.zip` and `…-setup.exe` (release.yml); a failed
-  Windows build doesn't hold up the Linux packages. No code signing (no budget), so SmartScreen warns
+- **Releases** add `rollcopy-<version>-windows-x86_64.zip` and `…-setup.exe` (release.yml); a release
+  needs both the Linux and the Windows build. No code signing (no budget), so SmartScreen warns
   on first run.
 - **Not done yet:** a title bar in Rollcopy's theme, code signing.
 

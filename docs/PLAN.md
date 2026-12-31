@@ -315,13 +315,13 @@ packaging/windows         Inno Setup installer script
   on `windows-2025` (no x64 Windows 11 runner exists) runs clippy and tests, with the latest ffmpeg from winget
   (`Gyan.FFmpeg`, as users install it) so the video tests run there too. winget is on that runner
   but undocumented, so winget steps have a timeout. Both can also be run by hand.
-- **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): `build-linux` (`ubuntu-24.04`, for
-  the glibc 2.39 baseline) makes the `.deb`, AppImage and portable tarball, `build-windows` the zip and
-  installer (read-only token, no cache, artifacts kept 7 days); `publish` (`ubuntu-latest`) writes SHA256SUMS,
-  attests provenance and creates one **draft**, published by hand. Run it by hand (no tag) to only build:
-  that's how to get a Windows installer to try before a release. A failed Windows build
-  doesn't hold up the Linux packages. Targets Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on
-  usbmuxd and ffmpeg; the AppImage and tarball need them on the host.
+- **Release** (`release.yml`, tag `vX.Y.Z` equal to the Cargo.toml version): `build-linux` (`ubuntu-24.04`,
+  for the glibc 2.39 baseline) makes the `.deb`, AppImage and portable tarball, `build-windows` the zip and
+  installer (read-only token, no cache, artifacts kept 7 days); `publish` (`ubuntu-latest`, only when both
+  builds succeeded) writes SHA256SUMS, attests provenance and creates one **draft**, published by hand. Run it
+  by hand (no tag) to only build: that's how to get a Windows installer to try before a release. Targets
+  Ubuntu 24.04+ (glibc 2.39), amd64. The `.deb` depends on usbmuxd and ffmpeg; the AppImage and tarball need
+  them on the host.
 - **Flatpak:** runs sandboxed with a usbmuxd relay (FLATPAK.md). Flathub declined it (needs host usbmuxd);
   FlatPark builds it from each published release's tarball.
 - **Dependencies:** Actions on major-version tags; updated by hand and tested locally before releases.
