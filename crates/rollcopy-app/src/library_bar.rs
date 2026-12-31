@@ -151,7 +151,7 @@ impl MainView {
                                 "Copied",
                                 SyncFilter::Copied,
                                 self.sync_filter,
-                                self.sync_counts[1],
+                                self.sync_counts[SyncFilter::Copied.count_index()],
                                 cx,
                             ))
                             .child(sync_chip(
@@ -159,7 +159,7 @@ impl MainView {
                                 "Not copied",
                                 SyncFilter::NotCopied,
                                 self.sync_filter,
-                                self.sync_counts[2],
+                                self.sync_counts[SyncFilter::NotCopied.count_index()],
                                 cx,
                             ))
                     })
