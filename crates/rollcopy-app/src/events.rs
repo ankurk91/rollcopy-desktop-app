@@ -431,7 +431,7 @@ impl MainView {
         } else if let Some(name) = &device {
             (TrayStatus::Connected, format!("{name} connected"))
         } else {
-            (TrayStatus::Idle, "No iPhone connected".to_owned())
+            (TrayStatus::Idle, crate::tray::NO_PHONE.to_owned())
         };
         let state = TrayState {
             status,
@@ -442,9 +442,7 @@ impl MainView {
             light_panel: !gpui_kit::component::ActiveTheme::theme(cx).is_dark(),
         };
         if self.last_tray.as_ref() != Some(&state) {
-            #[cfg(windows)]
-            crate::tray_windows::update(&state);
-            let _ = self.tray_tx.try_send(state.clone());
+            crate::tray::show(&self.tray_tx, &state);
             self.last_tray = Some(state);
         }
     }

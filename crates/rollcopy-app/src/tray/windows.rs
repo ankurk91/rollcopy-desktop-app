@@ -1,8 +1,8 @@
-//! Tray icon on Windows (notification area), with `tray-icon`. It has to
-//! live on the thread that runs the window message loop, which is gpui's
-//! main thread, so the UI creates it ([`start`]) and updates it directly
-//! ([`update`]); clicks and menu choices reach the UI through the worker's
-//! event channel, the same way the Linux tray's do.
+//! Windows tray (notification area), with `tray-icon`. It has to live on the
+//! thread that runs the window message loop, which is gpui's main thread, so
+//! the UI creates it ([`start`]) and updates it directly ([`update`]); clicks
+//! and menu choices reach the UI through the worker's event channel, the
+//! same way the Linux tray's do.
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -10,8 +10,8 @@ use std::sync::Arc;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
+use super::{NO_PHONE, TrayAction, TrayState, TrayStatus};
 use crate::icons;
-use crate::tray::{TrayAction, TrayState, TrayStatus};
 use crate::worker::Event;
 
 const SHOW: &str = "show";
@@ -36,26 +36,21 @@ struct WinTray {
 
 /// How often the taskbar's light or dark setting is read again: Windows
 /// changes it without telling the app (audit #21).
-pub const THEME_POLL: std::time::Duration = std::time::Duration::from_secs(3);
+const THEME_POLL: std::time::Duration = std::time::Duration::from_secs(3);
+
+impl WinTray {
+    /// Shows the icon for `status` on a light or dark taskbar.
+    fn show_icon(&mut self, light: bool, status: usize) {
+        let icon = self.icons[usize::from(light)][status].clone();
+        if icon.is_some() {
+            let _ = self.icon.set_icon(icon);
+            self.light = light;
+        }
+    }
+}
 
 thread_local! {
     static TRAY: RefCell<Option<WinTray>> = const { RefCell::new(None) };
-}
-
-const STATUSES: [TrayStatus; 4] = [
-    TrayStatus::Idle,
-    TrayStatus::Connected,
-    TrayStatus::Copying,
-    TrayStatus::Error,
-];
-
-fn status_index(s: TrayStatus) -> usize {
-    match s {
-        TrayStatus::Idle => 0,
-        TrayStatus::Connected => 1,
-        TrayStatus::Copying => 2,
-        TrayStatus::Error => 3,
-    }
 }
 
 /// The glyph in `fg` with the status dot, as a Windows icon.
@@ -73,11 +68,23 @@ fn icon(fg: [u8; 3], status: TrayStatus) -> Option<Icon> {
     Icon::from_rgba(rgba, argb.width, argb.height).ok()
 }
 
-/// Creates the tray icon. Call on the main thread once the window is open.
-/// Tells the UI through `events` that a tray is there.
-pub fn start(events: async_channel::Sender<Event>) {
+/// Creates the tray icon and keeps it in step with the taskbar's light or
+/// dark setting. Call on the main thread once the window is open. Tells the
+/// UI through `events` that a tray is there.
+pub fn start(events: async_channel::Sender<Event>, cx: &mut gpui_kit::App) {
+    create(events);
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(THEME_POLL).await;
+            follow_taskbar_theme();
+        }
+    })
+    .detach();
+}
+
+fn create(events: async_channel::Sender<Event>) {
     let show = MenuItem::with_id(SHOW, "Show Rollcopy", true, None);
-    let device = MenuItem::new("No iPhone connected", false, None);
+    let device = MenuItem::new(NO_PHONE, false, None);
     let pause = MenuItem::with_id(PAUSE, "Pause copying", false, None);
     let quit = MenuItem::with_id(QUIT, "Quit", true, None);
     let menu = Menu::new();
@@ -116,7 +123,7 @@ pub fn start(events: async_channel::Sender<Event>) {
         }
     }));
 
-    let icons = [icons::ON_DARK, icons::ON_LIGHT].map(|fg| STATUSES.map(|s| icon(fg, s)));
+    let icons = [icons::ON_DARK, icons::ON_LIGHT].map(|fg| TrayStatus::ALL.map(|s| icon(fg, s)));
     let mut builder = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(false)
@@ -164,32 +171,22 @@ pub fn update(state: &TrayState) {
         if tray.shown.as_ref() == Some(state) && tray.light == light {
             return;
         }
-        let icon = tray.icons[usize::from(light)][status_index(state.status)].clone();
-        if icon.is_some() {
-            let _ = tray.icon.set_icon(icon);
-            tray.light = light;
-        }
+        tray.show_icon(light, state.status.index());
         let mut tip = format!("Rollcopy\n{}", state.detail);
         if tip.chars().count() > TOOLTIP_MAX {
             tip = tip.chars().take(TOOLTIP_MAX - 1).collect::<String>() + "…";
         }
         let _ = tray.icon.set_tooltip(Some(tip));
-        tray.device
-            .set_text(state.device.as_deref().unwrap_or("No iPhone connected"));
-        tray.pause.set_text(if state.paused {
-            "Resume copying"
-        } else {
-            "Pause copying"
-        });
-        // Resume must always work, even if the queue went idle while paused.
-        tray.pause.set_enabled(state.active || state.paused);
+        tray.device.set_text(state.device_label());
+        tray.pause.set_text(state.pause_label());
+        tray.pause.set_enabled(state.pause_enabled());
         tray.shown = Some(state.clone());
     });
 }
 
 /// Swaps the icon if the taskbar turned light or dark since it was drawn.
-/// Main thread only; call every [`THEME_POLL`].
-pub fn follow_taskbar_theme() {
+/// Main thread only; runs every [`THEME_POLL`].
+fn follow_taskbar_theme() {
     TRAY.with(|t| {
         let mut t = t.borrow_mut();
         let Some(tray) = t.as_mut() else {
@@ -201,11 +198,7 @@ pub fn follow_taskbar_theme() {
         if light == tray.light {
             return;
         }
-        let status = tray.shown.as_ref().map_or(0, |s| status_index(s.status));
-        let icon = tray.icons[usize::from(light)][status].clone();
-        if icon.is_some() {
-            let _ = tray.icon.set_icon(icon);
-            tray.light = light;
-        }
+        let status = tray.shown.as_ref().map_or(0, |s| s.status.index());
+        tray.show_icon(light, status);
     });
 }

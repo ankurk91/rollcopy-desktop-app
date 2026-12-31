@@ -266,18 +266,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Self {
         #[cfg(windows)]
-        {
-            crate::tray_windows::start(worker.events_tx.clone());
-            cx.spawn(async move |_, cx| {
-                loop {
-                    cx.background_executor()
-                        .timer(crate::tray_windows::THEME_POLL)
-                        .await;
-                    crate::tray_windows::follow_taskbar_theme();
-                }
-            })
-            .detach();
-        }
+        crate::tray::windows::start(worker.events_tx.clone(), cx);
         let events = worker.events;
         let tray_tx = worker.tray;
         // `spawn_in` so event handling can reach the window (tray "Show").
@@ -313,7 +302,6 @@ impl MainView {
             theme::apply(this.config.app.theme.into(), window, cx);
             this.sync_tray(cx);
         });
-        // Preferences changed (here or in the Preferences window): apply them.
         let search = cx.new(|cx| {
             gpui_kit::component::input::InputState::new(window, cx).placeholder("Search (Ctrl+F)")
         });
@@ -332,6 +320,7 @@ impl MainView {
                 }
             },
         );
+        // Preferences changed (here or in the Preferences window): apply them.
         let prefs = cx.observe_global_in::<Prefs>(window, |this, window, cx| {
             let new = Prefs::get(cx).config.clone();
             if new.app.theme != this.config.app.theme {
@@ -352,8 +341,8 @@ impl MainView {
             this.sync_queue_settings(cx);
             cx.notify();
         });
-        // Ask before closing while copies are running (PLAN §6 tray rule; the
-        // tray itself comes in M6). Window state is saved on the way out.
+        // Ask before closing while copies are running, unless the tray keeps
+        // Rollcopy running (PLAN §6). Window state is saved on the way out.
         let weak = cx.entity().downgrade();
         window.on_window_should_close(cx, move |window, cx| {
             weak.update(cx, |view, cx| view.confirm_close(window, cx))
@@ -558,6 +547,14 @@ impl MainView {
         cx.notify();
     }
 
+    /// ↑ (`dir < 0`) or ↓, a row at a time; the viewer has its own keys.
+    fn key_move_rows(&mut self, dir: i32, extend: bool, cx: &mut Context<Self>) {
+        if !self.viewer_open {
+            let d = self.row_delta(dir);
+            self.key_move(d, extend, cx);
+        }
+    }
+
     /// How far ↑ (`dir < 0`) or ↓ moves the focused item: one row in the
     /// list; in the grid, to the same column of the next tile row, across
     /// month headings. 0 at the top or bottom.
@@ -600,12 +597,6 @@ impl MainView {
         self.selection = sel;
         self.recompute_visible();
     }
-
-    // ---- toolbar -------------------------------------------------------
-
-    // ---- left pane ---------------------------------------------------
-
-    // ---- centre pane -------------------------------------------------
 
     pub(crate) fn render_center(
         &mut self,
@@ -663,36 +654,18 @@ impl Render for MainView {
                 .on_action(cx.listener(Self::clear_selection))
                 .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.key_move(-1, false, cx)))
                 .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.key_move(1, false, cx)))
-                .on_action(cx.listener(|this, _: &MoveUp, _, cx| {
-                    if this.viewer_open {
-                        return;
-                    }
-                    let d = this.row_delta(-1);
-                    this.key_move(d, false, cx)
-                }))
-                .on_action(cx.listener(|this, _: &MoveDown, _, cx| {
-                    if this.viewer_open {
-                        return;
-                    }
-                    let d = this.row_delta(1);
-                    this.key_move(d, false, cx)
-                }))
+                .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.key_move_rows(-1, false, cx)))
+                .on_action(
+                    cx.listener(|this, _: &MoveDown, _, cx| this.key_move_rows(1, false, cx)),
+                )
                 .on_action(cx.listener(|this, _: &ExtendLeft, _, cx| this.key_move(-1, true, cx)))
                 .on_action(cx.listener(|this, _: &ExtendRight, _, cx| this.key_move(1, true, cx)))
-                .on_action(cx.listener(|this, _: &ExtendUp, _, cx| {
-                    if this.viewer_open {
-                        return;
-                    }
-                    let d = this.row_delta(-1);
-                    this.key_move(d, true, cx)
-                }))
-                .on_action(cx.listener(|this, _: &ExtendDown, _, cx| {
-                    if this.viewer_open {
-                        return;
-                    }
-                    let d = this.row_delta(1);
-                    this.key_move(d, true, cx)
-                }))
+                .on_action(
+                    cx.listener(|this, _: &ExtendUp, _, cx| this.key_move_rows(-1, true, cx)),
+                )
+                .on_action(
+                    cx.listener(|this, _: &ExtendDown, _, cx| this.key_move_rows(1, true, cx)),
+                )
                 .on_action(cx.listener(|this, _: &OpenItem, _, cx| {
                     this.activate_focused();
                     cx.notify();
@@ -803,7 +776,3 @@ impl Render for MainView {
         )
     }
 }
-
-// ---- connection guide (PLAN §5) ---------------------------------------
-
-// ---- small helpers ------------------------------------------------------
