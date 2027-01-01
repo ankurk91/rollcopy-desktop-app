@@ -119,10 +119,13 @@ impl DebugInfo {
 
     /// A "new issue" link that opens the bug-report form with these details
     /// filled in (GitHub fills issue-form fields from query parameters named
-    /// after their ids). Kept under [`MAX_URL`] characters.
-    pub fn issue_url(&self) -> String {
+    /// after their ids), and `what` in "What happened?". Kept under
+    /// [`MAX_URL`] characters.
+    pub fn issue_url(&self, what: Option<&str>) -> String {
         let mut url = format!("{}?template=bug_report.yml", update::ISSUES_URL);
+        let what = what.map(str::to_owned).unwrap_or_default();
         for (id, value) in [
+            ("what-happened", &what),
             ("version", &self.version),
             ("os", &self.os),
             ("desktop", &self.desktop),
@@ -132,6 +135,9 @@ impl DebugInfo {
             ("usbmuxd", &self.phone_service),
             ("ffmpeg", &self.ffmpeg),
         ] {
+            if value.is_empty() {
+                continue;
+            }
             let value: String = value.chars().take(MAX_VALUE).collect();
             let param = format!("&{id}={}", encode(&value));
             if url.len() + param.len() > MAX_URL {
@@ -226,13 +232,20 @@ mod tests {
 
     #[test]
     fn link_fills_the_form() {
-        let url = info().issue_url();
+        let url = info().issue_url(None);
         assert!(url.starts_with(
             "https://github.com/ankurk91/rollcopy-desktop-app/issues/new?template=bug_report.yml&"
         ));
         assert!(url.contains("&version=0.1.0%20%28abc1234%29"));
         assert!(url.contains("&os=Ubuntu%2024.04.1%20LTS"));
         assert!(url.contains("&phone=iPhone%2015%20on%20iOS%2026.1%20%2823B85%29"));
+    }
+
+    #[test]
+    fn link_says_what_happened() {
+        let url = info().issue_url(Some("Rollcopy closed unexpectedly."));
+        assert!(url.contains("&what-happened=Rollcopy%20closed%20unexpectedly."));
+        assert!(!info().issue_url(None).contains("what-happened"));
     }
 
     #[test]
@@ -244,7 +257,7 @@ mod tests {
         i.phone = long.clone();
         i.phone_service = long.clone();
         i.ffmpeg = long;
-        let url = i.issue_url();
+        let url = i.issue_url(None);
         assert!(url.len() <= MAX_URL, "{}", url.len());
         assert!(url.contains("&version="));
     }

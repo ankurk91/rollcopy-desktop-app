@@ -178,6 +178,10 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   Since 0.11 `WindowBounds::centered` takes `Option<DisplayId>` first (`None` = the default display).
 - Reading an entity while it's being updated panics ("already being updated"): pass state in instead
   of reading the view inside its own render/listener.
+- A panic on the UI thread, including in a `cx.spawn` task, ends the process (exit code 101) after the
+  panic hook has run; gpui doesn't catch it. A panic in a tokio task only ends that task, silently unless
+  its `JoinHandle` is awaited, which is why the phone thread's main tasks are watched (`spawn_watched`).
+  Checked on Linux (X11) with `ROLLCOPY_DEBUG_PANIC` (2027-01-01); not yet on Windows.
 - The NumberInput triggered an a11y `set_focus called more than once` panic in debug; dependencies are
   built with `debug-assertions = false` and a dropdown replaced the number box.
 - `use gpui_kit::*` imports gpui's `test` macro: in test modules import names explicitly, never `super::*`.

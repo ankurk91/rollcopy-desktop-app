@@ -76,6 +76,21 @@ pub fn write(args: std::fmt::Arguments<'_>) {
     }
 }
 
+/// [`write`] from the panic hook: the file only if its lock is free, since
+/// the panic may have happened while it was held.
+pub fn write_in_panic(args: std::fmt::Arguments<'_>) {
+    let line = format!(
+        "{} {args}",
+        chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+    );
+    eprintln!("{line}");
+    if let Ok(mut file) = FILE.try_lock()
+        && let Some(f) = file.as_mut()
+    {
+        f.write_line(&line, MAX_BYTES);
+    }
+}
+
 /// `applog!("…", args)`: like `eprintln!`, and into the log file.
 #[macro_export]
 macro_rules! applog {

@@ -17,6 +17,7 @@ impl MainView {
     pub(crate) fn on_event(&mut self, ev: Event, window: &mut Window, cx: &mut Context<Self>) {
         match ev {
             Event::TrayAvailable(ok) => self.tray_available = ok,
+            Event::WorkerStopped => self.crash_note = Some(crate::crash::Note::WorkerStopped),
             Event::FullImage { key, result } => {
                 let state = match result {
                     Ok(p) => crate::viewer::Full::Ready(p),

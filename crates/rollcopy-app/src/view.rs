@@ -229,6 +229,8 @@ pub struct MainView {
     pub(crate) update_ui: Option<crate::about::UpdateUi>,
     /// (version, release page) found by the startup check.
     pub(crate) update_banner: Option<(String, String)>,
+    /// Why the crash banner shows, if it does.
+    pub(crate) crash_note: Option<crate::crash::Note>,
     pub(crate) tray_tx: async_channel::Sender<crate::tray::TrayState>,
     /// A tray host accepted the icon (closing can then hide to the tray).
     pub(crate) tray_available: bool,
@@ -406,6 +408,7 @@ impl MainView {
             about_note: None,
             update_ui: None,
             update_banner: None,
+            crash_note: crate::crash::previous_crash().map(crate::crash::Note::PreviousRun),
             tray_tx,
             tray_available: false,
             last_tray: None,
@@ -677,6 +680,7 @@ impl Render for MainView {
                 .bg(theme.background)
                 .text_color(theme.foreground)
                 .child(toolbar)
+                .children(self.render_crash_banner(cx))
                 .children(self.render_update_banner(cx))
                 .children(crate::about::render_ffmpeg_banner(cx))
                 .children(crate::about::render_onedrive_banner(cx))

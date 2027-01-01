@@ -98,7 +98,7 @@ same items and Live Photos but can't tell Recently Deleted or Hidden; the status
 | Folder picker, opening files | gpui `prompt_for_paths` (XDG portal); `xdg-open` |
 
 **Files:** `~/.config/rollcopy/config.toml` (preferences), `~/.local/state/rollcopy/` (`ui.toml`,
-`history.sqlite`, `rollcopy.log`, `rollcopy.lock`), `~/.cache/rollcopy/thumbs/<udid>/`.
+`history.sqlite`, `rollcopy.log`, `rollcopy.lock`, `crashed` after a crash), `~/.cache/rollcopy/thumbs/<udid>/`.
 
 ## 5. Connection guide
 
@@ -250,6 +250,14 @@ Overwritten) with finish time; failed rows show the reason and Retry / Retry all
   filled in (never the device name or serial). *Copy debug info* (About) adds desktop session, usbmuxd and iOS
   version.
 - App log: `applog!` to stderr and `rollcopy.log`, never with device names, serials or file names.
+- Crashes (`crash.rs`): a panic hook logs every panic as one line (thread, code location, message with home
+  paths, absolute paths, media file names and device ids taken out). A panic on the main thread ends the app
+  and leaves a `crashed` marker in the state folder; the next start shows "closed unexpectedly last time" with
+  *Report an Issue* (the form's "What happened?" gets the panic line). If the phone thread or one of its main
+  tasks (command router and server, copy queue) panics, a banner says so, with *Restart*; a panicking library
+  load is a failed load. No crash-report window (gpui can't reliably draw one after the main thread panicked)
+  and nothing is sent: reporting stays the user's choice. Debug builds: `ROLLCOPY_DEBUG_PANIC=main`, `thread`
+  or `task` panics there 3 s after starting.
 
 ## 8a. Preferences
 

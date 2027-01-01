@@ -4,7 +4,11 @@
 //! requests from the UI. Everything is read-only towards the phone.
 
 use std::collections::{HashSet, VecDeque};
+use std::future::Future;
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
+
+use futures_lite::FutureExt as _;
 
 use rollcopy_device::{DeviceError, MediaFs, Phase, Session};
 use rollcopy_library::Library;
@@ -57,6 +61,9 @@ pub enum Event {
     },
     /// Whether a tray host accepted the icon.
     TrayAvailable(bool),
+    /// The phone thread, or one of its main tasks, stopped after a panic:
+    /// nothing more comes from the phone until Rollcopy restarts.
+    WorkerStopped,
     Tray(crate::tray::TrayAction),
 }
 
@@ -137,46 +144,71 @@ pub fn spawn(paths: CachePaths) -> Worker {
                 .enable_all()
                 .build()
                 .expect("tokio runtime");
-            rt.block_on(async move {
-                // Before anything is planned: without ffmpeg (Windows users
-                // install it themselves; the AppImage and source builds need
-                // it on the system), videos are copied as `.MOV` instead of
-                // each one being read from the phone and then failing.
-                if !rollcopy_convert::ffmpeg_available() {
-                    rollcopy_library::set_mov_to_mp4(false);
-                    crate::applog!(
-                        "ffmpeg not found: videos are copied as MOV. For MP4, install it \
-                         ({}) and restart Rollcopy.",
-                        crate::about::INSTALL_FFMPEG
+            let stopped_tx = ev_tx.clone();
+            let run = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                rt.block_on(async move {
+                    // Before anything is planned: without ffmpeg (Windows users
+                    // install it themselves; the AppImage and source builds need
+                    // it on the system), videos are copied as `.MOV` instead of
+                    // each one being read from the phone and then failing.
+                    if !rollcopy_convert::ffmpeg_available() {
+                        rollcopy_library::set_mov_to_mp4(false);
+                        crate::applog!(
+                            "ffmpeg not found: videos are copied as MOV. For MP4, install it \
+                             ({}) and restart Rollcopy.",
+                            crate::about::INSTALL_FFMPEG
+                        );
+                    }
+                    crate::notify::start(ev_tx.clone());
+                    crate::awake::start();
+                    if cfg!(debug_assertions) && std::env::var_os("ROLLCOPY_DEBUG_NOTIFY").is_some()
+                    {
+                        crate::notify::send(
+                            "Rollcopy notification test",
+                            "If you can read this, notifications work.",
+                        );
+                    }
+                    tokio::spawn(crate::instance::serve(paths.state.clone(), ev_tx.clone()));
+                    #[cfg(unix)]
+                    start_tray(tray_rx, ev_tx.clone());
+                    // Windows' tray lives on the UI thread (`tray::windows`).
+                    #[cfg(windows)]
+                    drop(tray_rx);
+                    let queue = start_queue(&paths, ev_tx.clone());
+                    let _ = queue_for_thread.set(queue.clone());
+                    let loads = Loader::default();
+                    let (rest_tx, rest_rx) = async_channel::unbounded();
+                    spawn_watched(
+                        "the command router",
+                        route_commands(cmd_rx, queue.clone(), rest_tx),
+                        ev_tx.clone(),
                     );
-                }
-                crate::notify::start(ev_tx.clone());
-                crate::awake::start();
-                if cfg!(debug_assertions) && std::env::var_os("ROLLCOPY_DEBUG_NOTIFY").is_some() {
-                    crate::notify::send(
-                        "Rollcopy notification test",
-                        "If you can read this, notifications work.",
+                    spawn_watched(
+                        "the command server",
+                        serve_commands(rest_rx, ev_tx.clone(), paths.clone(), loads.clone()),
+                        ev_tx.clone(),
                     );
-                }
-                tokio::spawn(crate::instance::serve(paths.state.clone(), ev_tx.clone()));
-                #[cfg(unix)]
-                start_tray(tray_rx, ev_tx.clone());
-                // Windows' tray lives on the UI thread (`tray::windows`).
-                #[cfg(windows)]
-                drop(tray_rx);
-                let queue = start_queue(&paths, ev_tx.clone());
-                let _ = queue_for_thread.set(queue.clone());
-                let loads = Loader::default();
-                let (rest_tx, rest_rx) = async_channel::unbounded();
-                tokio::spawn(route_commands(cmd_rx, queue.clone(), rest_tx));
-                tokio::spawn(serve_commands(
-                    rest_rx,
-                    ev_tx.clone(),
-                    paths.clone(),
-                    loads.clone(),
-                ));
-                run_watch(ev_tx, paths, queue, loads).await;
-            });
+                    if crate::crash::debug_panic_in("task") {
+                        spawn_watched(
+                            "the test task",
+                            async {
+                                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                                panic!("{}", crate::crash::DEBUG_PANIC);
+                            },
+                            ev_tx.clone(),
+                        );
+                    }
+                    if crate::crash::debug_panic_in("thread") {
+                        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                        panic!("{}", crate::crash::DEBUG_PANIC);
+                    }
+                    run_watch(ev_tx, paths, queue, loads).await;
+                })
+            }));
+            if run.is_err() {
+                crate::applog!("the phone thread stopped after a panic");
+                let _ = stopped_tx.try_send(Event::WorkerStopped);
+            }
         })
         .expect("spawn device thread");
     Worker {
@@ -187,6 +219,21 @@ pub fn spawn(paths: CachePaths) -> Worker {
         #[cfg(windows)]
         events_tx,
     }
+}
+
+/// Spawns one of the phone thread's main tasks; if it panics, the UI hears
+/// [`Event::WorkerStopped`] instead of waiting for it forever.
+fn spawn_watched(
+    what: &'static str,
+    task: impl Future<Output = ()> + Send + 'static,
+    tx: async_channel::Sender<Event>,
+) {
+    tokio::spawn(async move {
+        if AssertUnwindSafe(task).catch_unwind().await.is_err() {
+            crate::applog!("{what} stopped after a panic");
+            let _ = tx.send(Event::WorkerStopped).await;
+        }
+    });
 }
 
 /// Starts the tray icon; its clicks and menu choices go to the UI as
@@ -222,8 +269,13 @@ fn start_queue(paths: &CachePaths, tx: async_channel::Sender<Event>) -> QueueHan
     tokio::spawn(async move {
         while let Some(ev) = qrx.recv().await {
             if tx.send(Event::Queue(ev)).await.is_err() {
-                break;
+                return;
             }
+        }
+        // The queue only ends at quit; before that, it panicked.
+        if !crate::crash::quitting() {
+            crate::applog!("the copy queue stopped after a panic");
+            let _ = tx.send(Event::WorkerStopped).await;
         }
     });
     handle
@@ -244,7 +296,11 @@ impl Loader {
     fn start(&self, tx: async_channel::Sender<Event>, udid: String, dir: PathBuf) {
         let task = tokio::spawn(async move {
             let _ = tx.send(Event::LibraryLoading).await;
-            let result = load_library(&udid, dir).await;
+            // A panic here would leave the library loading forever.
+            let result = AssertUnwindSafe(load_library(&udid, dir))
+                .catch_unwind()
+                .await
+                .unwrap_or_else(|_| Err("reading the library stopped unexpectedly".into()));
             let _ = tx.send(Event::Library(result)).await;
         });
         if let Some(old) = self
