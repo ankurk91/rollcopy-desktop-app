@@ -34,18 +34,23 @@ impl AppDirs {
         self.state.join("reset-pending")
     }
 
+    /// Left by a run that ended with a panic on the main thread.
+    pub fn crash_marker(&self) -> PathBuf {
+        self.state.join("crashed")
+    }
+
     pub fn log(&self) -> PathBuf {
         self.state.join("rollcopy.log")
     }
 }
 
-/// The app's directories (XDG locations on Linux, the known folders on
-/// Windows; a temp folder if there is no home).
 /// The user's home folder (`$HOME`; Windows: the profile folder).
 pub fn home_dir() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|b| b.home_dir().to_path_buf())
 }
 
+/// The app's directories (XDG locations on Linux, the known folders on
+/// Windows; a temp folder if there is no home).
 pub fn app_dirs() -> &'static AppDirs {
     static DIRS: OnceLock<AppDirs> = OnceLock::new();
     DIRS.get_or_init(

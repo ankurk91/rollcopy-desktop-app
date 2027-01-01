@@ -186,10 +186,15 @@ impl MainView {
 
     /// Opens the bug-report form with version, OS and phone model filled in.
     pub(crate) fn report_issue(&self, cx: &mut Context<Self>) {
+        self.report_issue_with(None, cx);
+    }
+
+    /// Opens the issue form, with `what` in "What happened?".
+    pub(crate) fn report_issue_with(&self, what: Option<String>, cx: &mut Context<Self>) {
         let phone = self.phone_summary();
-        let task = cx
-            .background_executor()
-            .spawn(async move { crate::report::DebugInfo::collect(phone).issue_url() });
+        let task = cx.background_executor().spawn(async move {
+            crate::report::DebugInfo::collect(phone).issue_url(what.as_deref())
+        });
         cx.spawn(async move |_, cx| {
             let url = task.await;
             cx.update(|cx| cx.open_url(&url));
@@ -527,6 +532,65 @@ impl MainView {
                         .icon(IconName::X)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.update_banner = None;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+        )
+    }
+}
+
+impl MainView {
+    /// After a crash: the previous run's, or the phone thread's in this run.
+    pub(crate) fn render_crash_banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let note = self.crash_note.clone()?;
+        let theme = cx.theme().clone();
+        let (text, restart) = match note {
+            crate::crash::Note::PreviousRun(_) => (
+                "Rollcopy closed unexpectedly last time. Reporting it helps get it fixed.",
+                false,
+            ),
+            crate::crash::Note::WorkerStopped => (
+                "Something went wrong inside Rollcopy, and it stopped talking to the phone. \
+                 Restart Rollcopy to carry on.",
+                true,
+            ),
+        };
+        Some(
+            h_flex()
+                .w_full()
+                .px_4()
+                .py_1()
+                .gap_2()
+                .items_center()
+                .text_sm()
+                .bg(theme.danger.opacity(0.15))
+                .child(div().flex_1().min_w_0().child(text))
+                .when(restart, |row| {
+                    row.child(
+                        btn("crash-restart")
+                            .xsmall()
+                            .outline()
+                            .label("Restart")
+                            .on_click(|_, _, cx| cx.restart()),
+                    )
+                })
+                .child(
+                    btn("crash-report")
+                        .xsmall()
+                        .outline()
+                        .label("Report an Issue")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.report_issue_with(Some(note.what_happened()), cx);
+                        })),
+                )
+                .child(
+                    btn("crash-close")
+                        .xsmall()
+                        .ghost()
+                        .icon(IconName::X)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.crash_note = None;
                             cx.notify();
                         })),
                 )

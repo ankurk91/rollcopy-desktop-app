@@ -7,6 +7,7 @@ mod about;
 mod awake;
 mod columns;
 mod config;
+mod crash;
 mod desktop;
 mod events;
 mod filters;
@@ -177,6 +178,7 @@ fn main() {
     }
     let paths = app_paths();
     log::init(&paths::app_dirs().log());
+    crash::install(paths::app_dirs().crash_marker(), paths::home_dir());
     applog!("Rollcopy {} starting", update::current_version());
     // Held until exit; the OS releases it even after a crash.
     let _instance = match instance::lock(&paths.state) {
@@ -192,6 +194,8 @@ fn main() {
     };
     // Before anything opens the settings, the history or the cache.
     prefs::reset_if_asked(paths::app_dirs());
+    // After the lock, so a second launch doesn't take it.
+    crash::take_marker(&paths::app_dirs().crash_marker());
     // Tells the installer Rollcopy is running; held until exit.
     #[cfg(windows)]
     let _app_mutex = instance::hold_app_mutex();
@@ -218,7 +222,7 @@ fn main() {
         cx.on_action(|_: &view::ReportIssue, cx| {
             let task = cx
                 .background_executor()
-                .spawn(async { report::DebugInfo::collect(None).issue_url() });
+                .spawn(async { report::DebugInfo::collect(None).issue_url(None) });
             cx.spawn(async move |cx| {
                 let url = task.await;
                 cx.update(|cx| cx.open_url(&url));
@@ -226,6 +230,15 @@ fn main() {
             .detach();
         });
         cx.on_action(|_: &view::Quit, cx| cx.quit());
+        if crash::debug_panic_in("main") {
+            cx.spawn(async |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(3))
+                    .await;
+                panic!("{}", crash::DEBUG_PANIC);
+            })
+            .detach();
+        }
         // At quit: stop the copy queue (it starts nothing more, and its
         // running jobs end as Cancelled, not as recorded failures), stop
         // conversions (a child ffmpeg outlives its parent), remove this
@@ -234,6 +247,7 @@ fn main() {
         // temporary file after the sweep. Synchronous: gpui gives the
         // returned future only 200 ms (reviews C4, N4).
         cx.on_app_quit(move |cx| {
+            crash::set_quitting();
             prefs::Prefs::flush_ui(cx);
             if let Some(queue) = queue_at_exit.get() {
                 let (done, stopped) = std::sync::mpsc::channel();
