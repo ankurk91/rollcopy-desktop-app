@@ -36,7 +36,8 @@ DisableDirPage=yes
 SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0
+; Windows 10 22H2 (build 19045) or later: Apple Devices needs it too.
+MinVersion=10.0.19045
 WizardStyle=modern
 SetupIconFile=..\icons\rollcopy.ico
 UninstallDisplayIcon={app}\rollcopy.exe

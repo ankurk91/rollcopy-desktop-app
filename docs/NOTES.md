@@ -273,6 +273,13 @@ Windows 11 VM with USB passthrough.
 - **Phone access needs Apple Devices** (Microsoft Store) or iTunes: it installs Apple Mobile Device
   Service, which idevice reaches on 127.0.0.1:27015 (`UsbmuxdAddr::default()` on Windows). Without it
   Windows only sees the phone as a camera. Trust works as on Linux.
+- **Windows 10 22H2 or 11:** the installer's `MinVersion=10.0.19045` (build 19045 is 10 22H2), since
+  Apple Devices needs it too. Windows 10 isn't tested yet.
+- **Title bar in Rollcopy's theme:** Windows' own follows the system light/dark setting, not Rollcopy's,
+  so both windows ask gpui to hide it (`TitlebarOptions::appears_transparent`) and draw gpui-component's
+  `TitleBar`, as on GNOME/Wayland. Windows keeps the frame and shadow; the buttons and the drag area are
+  marked as window-control areas, so Windows itself minimises, maximises, closes (the same close as
+  before, to the tray during a copy), shows snap layouts and maximises on a double-click.
 - **"Is the phone service there?"** is a connect to 127.0.0.1:27015 (async in the watcher, 300 ms at
   most). Installed but not running looks like not installed, so the guide says "Install or open Apple
   Devices". The Store version's service isn't listed in Services, so the docs don't send people there.
