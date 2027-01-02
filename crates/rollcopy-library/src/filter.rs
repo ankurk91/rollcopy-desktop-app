@@ -1,35 +1,39 @@
-//! What the grid shows: the filter chips (PLAN §6), the copied-state chips
-//! and the search box.
+//! What the grid shows: the kinds (the sidebar's Photos, Videos… rows,
+//! PLAN §6), the copied-state chips and the search box.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::{Asset, MediaKind};
 
-/// Centre-pane filter chips (PLAN §6).
+/// Kinds of item, shown as places in the sidebar under All Media (PLAN §6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Filter {
     #[default]
     All,
     Photos,
     Videos,
-    Edited,
     Favorites,
     Live,
-    Screenshots,
+    Portraits,
     Selfies,
+    SlowMo,
+    Cinematic,
+    Screenshots,
 }
 
 impl Filter {
-    pub const ALL: [Filter; 8] = [
+    pub const ALL: [Filter; 10] = [
         Filter::All,
         Filter::Photos,
         Filter::Videos,
-        Filter::Edited,
         Filter::Favorites,
         Filter::Live,
-        Filter::Screenshots,
+        Filter::Portraits,
         Filter::Selfies,
+        Filter::SlowMo,
+        Filter::Cinematic,
+        Filter::Screenshots,
     ];
 
     pub fn count_index(self) -> usize {
@@ -41,9 +45,11 @@ impl Filter {
             Filter::All => true,
             Filter::Photos => a.kind == MediaKind::Photo,
             Filter::Videos => a.kind == MediaKind::Video,
-            Filter::Edited => a.is_edited(),
             Filter::Favorites => a.favorite,
             Filter::Live => a.live_photo,
+            Filter::Portraits => a.portrait,
+            Filter::SlowMo => a.slow_mo,
+            Filter::Cinematic => a.cinematic,
             Filter::Screenshots => a.screenshot,
             Filter::Selfies => a.is_selfie(),
         }
@@ -55,9 +61,11 @@ impl Filter {
             Filter::All => "All",
             Filter::Photos => "Photos",
             Filter::Videos => "Videos",
-            Filter::Edited => "Edited",
             Filter::Favorites => "Favourites",
             Filter::Live => "Live Photos",
+            Filter::Portraits => "Portraits",
+            Filter::SlowMo => "Slo-mo",
+            Filter::Cinematic => "Cinematic",
             Filter::Screenshots => "Screenshots",
             Filter::Selfies => "Selfies",
         }
@@ -153,13 +161,20 @@ mod tests {
     }
 
     #[test]
-    fn chips_match_their_items() {
-        let photo = item("IMG_0001.HEIC", MediaKind::Photo, Some(1));
+    fn kinds_match_their_items() {
+        let mut photo = item("IMG_0001.HEIC", MediaKind::Photo, Some(1));
         let mut video = item("IMG_0002.MOV", MediaKind::Video, Some(2));
-        video.edited_render = Some("/x/FullSizeRender.mov".into());
         assert!(Filter::Photos.matches(&photo) && !Filter::Photos.matches(&video));
         assert!(Filter::Videos.matches(&video) && !Filter::Videos.matches(&photo));
-        assert!(Filter::Edited.matches(&video) && !Filter::Edited.matches(&photo));
+        for f in [Filter::Portraits, Filter::SlowMo, Filter::Cinematic] {
+            assert!(!f.matches(&photo) && !f.matches(&video), "{f:?}");
+        }
+        photo.portrait = true;
+        video.slow_mo = true;
+        assert!(Filter::Portraits.matches(&photo) && Filter::SlowMo.matches(&video));
+        video.slow_mo = false;
+        video.cinematic = true;
+        assert!(Filter::Cinematic.matches(&video) && !Filter::SlowMo.matches(&video));
         assert!(Filter::All.matches(&photo) && Filter::All.matches(&video));
         assert!(SyncFilter::Copied.matches(true) && !SyncFilter::Copied.matches(false));
         assert!(SyncFilter::NotCopied.matches(false) && SyncFilter::All.matches(true));

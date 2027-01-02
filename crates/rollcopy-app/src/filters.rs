@@ -1,4 +1,4 @@
-//! Kinds (Photos, Videos, Edited…, in the sidebar) and Copied / Not
+//! Kinds (Photos, Videos, Portraits…, in the sidebar) and Copied / Not
 //! copied (above the grid): their counts and the list of items the grid
 //! shows. What each filter, search
 //! and sort means is in rollcopy-library, with its tests.

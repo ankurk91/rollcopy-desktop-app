@@ -90,7 +90,6 @@ gpui_kit_assets::icon_assets!(
         List,
         Github,
         Settings,
-        SlidersHorizontal,
         FolderCheck,
         FolderOpen,
         Menu,
@@ -120,6 +119,11 @@ gpui_kit_assets::icon_assets!(
         Unplug,
         Usb,
         Video,
+        // Kinds in the sidebar, and the disk in the status bar.
+        Aperture,
+        Clapperboard,
+        HardDrive,
+        Snail,
         // Window buttons, when Rollcopy draws its own title bar (GNOME/Wayland).
         WindowClose,
         WindowMaximize,
@@ -308,4 +312,78 @@ fn main() {
         })
         .detach();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use gpui_kit::AssetSource as _;
+
+    /// `IconName::ArrowDownWideNarrow` -> `icons/arrow-down-wide-narrow.svg`.
+    fn icon_path(name: &str) -> String {
+        let mut kebab = String::new();
+        let mut prev_letter = false;
+        for c in name.chars() {
+            if (c.is_ascii_uppercase() || (c.is_ascii_digit() && prev_letter)) && !kebab.is_empty()
+            {
+                kebab.push('-');
+            }
+            kebab.push(c.to_ascii_lowercase());
+            prev_letter = c.is_ascii_alphabetic();
+        }
+        format!("icons/{kebab}.svg")
+    }
+
+    fn rust_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                rust_files(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+
+    /// An icon missing from `icon_assets!` compiles but draws nothing, so
+    /// every `IconName::…` in the code must load.
+    #[test]
+    fn every_icon_used_is_bundled() {
+        let mut files = Vec::new();
+        rust_files(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+        let mut missing = std::collections::BTreeSet::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            for (at, _) in text.match_indices("IconName::") {
+                let name: String = text[at + "IconName::".len()..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric())
+                    .collect();
+                if name.is_empty() {
+                    continue;
+                }
+                let path = icon_path(&name);
+                if !matches!(super::AppAssets.load(&path), Ok(Some(_))) {
+                    missing.insert(format!("{name} ({path})"));
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "add to icon_assets! in main.rs: {missing:?}"
+        );
+    }
+
+    #[test]
+    fn icon_paths_are_kebab_case() {
+        assert_eq!(
+            icon_path("ArrowDownWideNarrow"),
+            "icons/arrow-down-wide-narrow.svg"
+        );
+        assert_eq!(icon_path("X"), "icons/x.svg");
+    }
 }
