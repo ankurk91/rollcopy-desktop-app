@@ -18,8 +18,10 @@ impl MainView {
     pub(crate) fn render_list_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let shown = LIBRARY.fit(&self.list_widths, self.list_row_w);
+        // A shade darker than the rows (the table-head colour), edge to edge.
         div()
-            .mx(px(crate::grid::PAD))
+            .px(px(crate::grid::PAD))
+            .bg(theme.table_head)
             .border_b_1()
             .border_color(theme.border)
             .child(
@@ -33,7 +35,7 @@ impl MainView {
                     .id("list-header")
                     .h(px(ROW_H))
                     .text_xs()
-                    .text_color(theme.muted_foreground)
+                    .text_color(theme.table_head_foreground)
                     .on_drag_move(
                         cx.listener(|this, ev: &DragMoveEvent<ResizeColumn>, _, cx| {
                             this.resize_column(TableKind::Library, ev, cx)

@@ -280,7 +280,7 @@ impl MainView {
                 .border_t_1()
                 .border_color(theme.border);
             list = list.child(
-                div().px_4().child(
+                div().px_4().bg(theme.table_head).child(
                     TRANSFERS
                         .row(
                             &shown,

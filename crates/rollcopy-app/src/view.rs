@@ -163,6 +163,10 @@ pub struct MainView {
     pub(crate) list_view: bool,
     /// The Albums section of the tree is open.
     pub(crate) albums_open: bool,
+    /// The Years section of the tree is open.
+    pub(crate) years_open: bool,
+    /// The Collections section (Hidden, Recently Deleted) is open.
+    pub(crate) collections_open: bool,
     /// List column widths (see `columns::LIBRARY`).
     pub(crate) list_widths: Vec<f32>,
     /// Width of a list row this frame, for fitting the columns.
@@ -241,6 +245,9 @@ pub struct MainView {
     /// Why the crash banner shows, if it does.
     pub(crate) crash_note: Option<crate::crash::Note>,
     pub(crate) tray_tx: async_channel::Sender<crate::tray::TrayState>,
+    /// The system prefers dark (not Rollcopy's own theme): the tray icon
+    /// sits on the system's panel, so it follows this.
+    pub(crate) os_dark: bool,
     /// A tray host accepted the icon (closing can then hide to the tray).
     pub(crate) tray_available: bool,
     pub(crate) last_tray: Option<crate::tray::TrayState>,
@@ -280,7 +287,7 @@ impl MainView {
                     for ev in batch {
                         view.on_event(ev, window, cx);
                     }
-                    view.after_event(window, cx);
+                    view.after_event(window);
                     cx.notify();
                 });
                 if alive.is_err() {
@@ -295,8 +302,9 @@ impl MainView {
             }
         });
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
+            this.os_dark = os_is_dark(window);
             theme::apply(this.config.app.theme.into(), window, cx);
-            this.sync_tray(cx);
+            this.sync_tray();
         });
         let saved_tile = Prefs::get(cx).ui.tile_size;
         let tile_target = if saved_tile > 0. {
@@ -338,7 +346,7 @@ impl MainView {
             let new = Prefs::get(cx).config.clone();
             if new.app.theme != this.config.app.theme {
                 theme::apply(new.app.theme.into(), window, cx);
-                this.sync_tray(cx);
+                this.sync_tray();
             }
             if !new.library.show_recently_deleted && this.selection == Selection::RecentlyDeleted {
                 this.selection = Selection::All;
@@ -384,6 +392,8 @@ impl MainView {
             revealed: HashSet::new(),
             list_view: saved_ui.list_view,
             albums_open: false,
+            years_open: true,
+            collections_open: true,
             list_widths: crate::columns::LIBRARY.widths_from(&saved_ui.list_columns),
             list_row_w: 800.,
             copied_for: None,
@@ -432,6 +442,7 @@ impl MainView {
             update_banner: None,
             crash_note: crate::crash::previous_crash().map(crate::crash::Note::PreviousRun),
             tray_tx,
+            os_dark: os_is_dark(window),
             tray_available: false,
             last_tray: None,
             closed_to_tray: false,
@@ -752,4 +763,13 @@ impl Render for MainView {
                 .children(self.render_copy_prompt(cx)),
         )
     }
+}
+
+/// Whether the system prefers dark, as gpui reads it (the desktop portal's
+/// colour scheme on Linux, the app mode on Windows).
+fn os_is_dark(window: &Window) -> bool {
+    matches!(
+        window.appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    )
 }

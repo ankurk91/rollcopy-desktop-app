@@ -8,8 +8,9 @@ use std::hash::{Hash as _, Hasher as _};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rollcopy_device::Phase;
@@ -263,6 +264,9 @@ impl MainView {
             self.picked_tally().bytes
         };
         let short = free.is_some_and(|f| need > f);
+        let disk = self
+            .dest_root()
+            .map_or_else(|| "this computer".to_owned(), |d| disk_name(&d));
 
         let line = |s: String, color: Hsla| {
             div()
@@ -300,14 +304,21 @@ impl MainView {
                         } else {
                             theme.muted_foreground
                         })
+                        .flex()
+                        .gap_1()
+                        .items_center()
+                        .child(gpui_kit::component::Icon::new(IconName::HardDrive).xsmall())
                         .child(if short {
-                            format!("{} free: not enough for the selection", human_size(f))
+                            format!(
+                                "{} free on {disk}: not enough for the selection",
+                                human_size(f)
+                            )
                         } else {
-                            format!("{} free", human_size(f))
+                            format!("{} free on {disk}", human_size(f))
                         })
                         .tooltip(|window, cx| {
                             gpui_kit::component::tooltip::Tooltip::new(
-                                "Free space where copies are saved",
+                                "Free space on the disk that Save to is on, where copies go",
                             )
                             .build(window, cx)
                         }),
@@ -317,13 +328,42 @@ impl MainView {
     }
 }
 
+/// Which disk a Save-to folder is on, for "… free on …": the drive
+/// letter on Windows (`C:`), a network folder, the name of a drive mounted
+/// under `/media`, `/run/media` or `/mnt` on Linux, otherwise this
+/// computer.
+fn disk_name(dest: &std::path::Path) -> String {
+    use std::path::{Component, Prefix};
+    if let Some(Component::Prefix(p)) = dest.components().next() {
+        return match p.kind() {
+            Prefix::Disk(d) | Prefix::VerbatimDisk(d) => format!("{}:", char::from(d)),
+            _ => "a network folder".to_owned(),
+        };
+    }
+    let parts: Vec<&str> = dest
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => s.to_str(),
+            _ => None,
+        })
+        .collect();
+    // /media/<user>/<drive>, /run/media/<user>/<drive>, /mnt/<drive>
+    let drive = match parts.as_slice() {
+        ["media", _, drive, ..] | ["run", "media", _, drive, ..] | ["mnt", drive, ..] => {
+            Some(*drive)
+        }
+        _ => None,
+    };
+    drive.map_or_else(|| "this computer".to_owned(), str::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
     use rollcopy_library::{Asset, MediaKind};
 
-    use super::{Tally, fade_after};
+    use super::{Tally, disk_name, fade_after};
 
     fn asset(name: &str, kind: MediaKind, size: u64) -> Asset {
         let mut a = Asset::new("DCIM/100APPLE", name, kind);
@@ -362,5 +402,24 @@ mod tests {
         assert_eq!(fade_after("Up to date"), Duration::from_millis(4500));
         assert!(fade_after(&"x".repeat(80)) > fade_after("Up to date"));
         assert_eq!(fade_after(&"x".repeat(1000)), Duration::from_secs(15));
+    }
+
+    #[test]
+    fn free_space_names_the_disk() {
+        let name = |p: &str| disk_name(std::path::Path::new(p));
+        assert_eq!(
+            name("/home/me/Pictures/Rollcopy/My iPhone"),
+            "this computer"
+        );
+        assert_eq!(name("/media/me/USB Stick/Photos"), "USB Stick");
+        assert_eq!(name("/run/media/me/Backup/Photos"), "Backup");
+        assert_eq!(name("/mnt/photos/Rollcopy"), "photos");
+        // The folder /media/me itself is on the computer's own disk.
+        assert_eq!(name("/media/me"), "this computer");
+        if cfg!(windows) {
+            assert_eq!(name(r"C:\Users\me\Pictures\Rollcopy"), "C:");
+            assert_eq!(name(r"D:\Photos"), "D:");
+            assert_eq!(name(r"\\nas\photos\Rollcopy"), "a network folder");
+        }
     }
 }
