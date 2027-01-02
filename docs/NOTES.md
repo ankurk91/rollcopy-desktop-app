@@ -100,6 +100,8 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - Free space is checked before each item; a full disk pauses the queue instead of failing every item.
 - Cancel sets a flag that kills ffmpeg (checked every 20 ms) and stops the HEIC encoder, then aborts the
   task; `spawn_blocking` work can't be aborted otherwise (NEW-03).
+- Cancelling the last items also ends a pause (by hand, full disk or phone gone): with nothing left, the tray
+  would otherwise still offer Resume, and the next copy would wait for it.
 - One instance per session: `flock` on `~/.local/state/rollcopy/rollcopy.lock` plus the D-Bus name
   `io.github.ankurk91.rollcopy-desktop-app`; a second launch calls `org.freedesktop.Application.Activate` (REL-03).
 

@@ -427,6 +427,48 @@ async fn cancel_stops_a_hung_job_and_cleans_up() {
     assert_eq!(walk(dest.path()), Vec::<PathBuf>::new());
 }
 
+/// Cancelling everything while paused ends the pause: nothing is left to
+/// resume, and the next copy starts at once.
+#[tokio::test]
+async fn cancel_all_ends_a_pause() {
+    let dest = tempfile::tempdir().unwrap();
+    let mut s = Settings::new(dest.path().to_path_buf());
+    s.layout = Layout::Flat;
+    let phone = FakePhone::with(&[
+        ("/DCIM/100APPLE/IMG_0001.JPG", b"one"),
+        ("/DCIM/100APPLE/IMG_0002.JPG", b"two"),
+    ]);
+    let mut h = Harness::start(phone, s);
+    h.queue.send(QueueCommand::Pause);
+    h.add(vec![photo("DCIM/100APPLE", "IMG_0001.JPG", 1_700_000_000)]);
+    h.queue.send(QueueCommand::CancelAll);
+    let mut paused = None;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            match h.events.recv().await.expect("queue stopped") {
+                QueueEvent::Paused { reason } => {
+                    let now_paused = reason.is_some();
+                    if paused == Some(true) && !now_paused {
+                        break;
+                    }
+                    paused = Some(now_paused);
+                }
+                QueueEvent::State { state, .. } if state.is_finished() => {
+                    assert_eq!(state, JobState::Cancelled);
+                }
+                _ => {}
+            }
+        }
+    })
+    .await
+    .expect("the pause never ended");
+
+    // Not paused any more: a new copy runs without a Resume.
+    h.add(vec![photo("DCIM/100APPLE", "IMG_0002.JPG", 1_700_000_100)]);
+    let done = h.finish(1).await;
+    assert!(done.values().all(|(s, _)| *s == JobState::Done), "{done:?}");
+}
+
 /// Review N4: quitting stops the queue. Nothing more starts, the running
 /// jobs end as Cancelled with no failure record, and no temporary file is
 /// left.
