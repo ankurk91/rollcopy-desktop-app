@@ -117,6 +117,10 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   libheif as an optional dependency) is in git history, for a heifer upgrade that needs checking again.
 - EXIF orientation is reset to 1 because heifer already rotates the pixels; the Display P3 ICC profile is
   kept or colours look washed out.
+- A HEIC with colour tags (`nclx`) but no ICC profile (saved by other apps or cameras; iPhone camera
+  photos have a profile) is converted to sRGB with `decode_srgb_rgba8`: kept as coded, a JPG without a
+  profile is read as sRGB, and Display P3 came out up to 60 levels off, HDR (PQ) far more. libheif had
+  the same gap. Colours heifer can't convert stay as coded (`with_fallback_to_coded_color`) (review #29).
 - **iPhone video is HDR:** HEVC Main 10, HLG, BT.2020, Dolby Vision 8.4. The default is a lossless
   remux (`-c copy -tag:v hvc1`, video + audio only), which drops the Dolby Vision box and keeps HLG.
   Celluloid/mpv may show it black and white; VLC, Android and iPhone play it fine.

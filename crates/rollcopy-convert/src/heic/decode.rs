@@ -1,5 +1,6 @@
 //! HEIC decoding with heifer, a pure-Rust decoder. It applies the stored
-//! rotation and mirroring; the colour profile and EXIF are kept. On real
+//! rotation and mirroring; the colour profile and EXIF are kept. A file
+//! with colour tags (`nclx`) but no profile is converted to sRGB. On real
 //! iPhone photos it matched libheif in size, ICC, EXIF and brightness;
 //! colour differs slightly at sharp edges, where each fills in the
 //! half-resolution colour planes its own way (docs/NOTES.md).
@@ -35,8 +36,19 @@ impl Decoded {
 /// Decodes the primary image of a HEIC/HEIF file, upright.
 pub(crate) fn decode_heic(src: &Path) -> Result<Decoded, ConvertError> {
     let bytes = std::fs::read(src)?;
-    let image = heifer::decode_rgba8(&bytes, &heifer::Options::new()).map_err(heifer_err)?;
     let meta = heifer::read_metadata(&bytes).map_err(heifer_err)?;
+    // With an ICC profile (iPhone photos: Display P3), the pixels stay as
+    // coded and the profile goes into the JPG, so wide colours are kept.
+    // Without one, the file may name its colours only in `nclx` (Display
+    // P3, HDR): those are converted to sRGB, which is how a JPG without a
+    // profile is read. What heifer can't convert stays as coded.
+    let image = if meta.icc_profile.is_some() {
+        heifer::decode_rgba8(&bytes, &heifer::Options::new())
+    } else {
+        let options = heifer::Options::new().with_fallback_to_coded_color(true);
+        heifer::decode_srgb_rgba8(&bytes, &options)
+    }
+    .map_err(heifer_err)?;
     let rgb = rgba_to_rgb(image.data);
     let exif = meta.exif.map(|mut tiff| {
         exif::reset_orientation(&mut tiff);
@@ -70,6 +82,51 @@ mod tests {
     fn alpha_is_dropped_in_place() {
         let rgba = vec![1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 0];
         assert_eq!(rgba_to_rgb(rgba), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
+
+    /// A lossless HEIC of one colour, tagged with `nclx` and no ICC profile.
+    fn nclx_heic(rgb: [u8; 3], primaries: u16, transfer: u16) -> Vec<u8> {
+        let px: Vec<u8> = rgb.repeat(16 * 16);
+        let opts = heifer::EncodeOptions::new()
+            .with_format(heifer::EncodeFormat::Lossless)
+            .with_nclx(primaries, transfer, 0);
+        heifer::encode_rgb8(16, 16, &px, &opts).unwrap()
+    }
+
+    fn centre(bytes: &[u8]) -> (Vec<u8>, bool) {
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("IMG_0001.HEIC");
+        std::fs::write(&src, bytes).unwrap();
+        let d = decode_heic(&src).unwrap();
+        let rgb = d.rgb().unwrap();
+        (rgb[(8 * 16 + 8) * 3..][..3].to_vec(), d.icc.is_some())
+    }
+
+    /// The sRGB pixel heifer makes of `bytes`.
+    fn srgb_centre(bytes: &[u8]) -> Vec<u8> {
+        let image = heifer::decode_srgb_rgba8(bytes, &heifer::Options::new()).unwrap();
+        image.data[(8 * 16 + 8) * 4..][..3].to_vec()
+    }
+
+    /// Colours named only in `nclx` come out as sRGB, not as coded: a JPG
+    /// without a profile is read as sRGB (review: up to 60 levels off for
+    /// Display P3 here, far more for HDR).
+    #[test]
+    fn nclx_colours_become_srgb() {
+        for (primaries, transfer) in [(12, 13), (9, 16)] {
+            let coded = [60, 180, 90];
+            let heic = nclx_heic(coded, primaries, transfer);
+            let (got, icc) = centre(&heic);
+            assert!(!icc);
+            assert_ne!(got, coded, "nclx ({primaries}, {transfer}) kept as coded");
+            assert_eq!(got, srgb_centre(&heic), "nclx ({primaries}, {transfer})");
+        }
+    }
+
+    #[test]
+    fn srgb_tags_change_nothing() {
+        let coded = [200, 100, 50];
+        assert_eq!(centre(&nclx_heic(coded, 1, 13)).0, coded);
     }
 
     #[test]

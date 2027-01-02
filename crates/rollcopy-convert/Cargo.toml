@@ -19,6 +19,8 @@ thiserror = "2"
 heifer = { version = "=1.12.1", default-features = false, features = ["heic"] }
 
 [dev-dependencies]
+# Its encoder too, to make HEICs with colour tags in tests.
+heifer = { version = "=1.12.1", default-features = false, features = ["heic", "encoder"] }
 # Finds running ffmpeg processes in tests, on Linux and Windows (no /proc there).
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 tempfile = "3"
