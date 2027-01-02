@@ -34,11 +34,7 @@ pub(crate) fn tone_icon(tone: Tone, theme: &Theme) -> impl IntoElement {
 }
 
 /// A banner's text with its tone's icon before it.
-pub(crate) fn with_tone(
-    tone: Tone,
-    text: impl IntoElement,
-    theme: &Theme,
-) -> impl IntoElement {
+pub(crate) fn with_tone(tone: Tone, text: impl IntoElement, theme: &Theme) -> impl IntoElement {
     h_flex()
         .gap_2()
         .items_center()
