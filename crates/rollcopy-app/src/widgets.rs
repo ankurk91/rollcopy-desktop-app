@@ -48,6 +48,25 @@ pub(crate) fn client_decorated(window: &Window) -> bool {
     matches!(window.window_decorations(), Decorations::Client { .. })
 }
 
+/// Whether Rollcopy draws the title bar itself: always on Windows, so it
+/// follows Rollcopy's theme rather than Windows' light or dark setting;
+/// Windows keeps the frame, and the buttons and dragging stay its own
+/// (snap layouts included). On Linux, where the window draws its own frame.
+pub(crate) fn draws_title_bar(window: &Window) -> bool {
+    cfg!(windows) || client_decorated(window)
+}
+
+/// The title bar options for a window titled `title` (the name in the
+/// taskbar and Alt+Tab). Windows hides its own title bar: see
+/// [`draws_title_bar`].
+pub(crate) fn titlebar(title: &'static str) -> TitlebarOptions {
+    TitlebarOptions {
+        title: Some(title.into()),
+        appears_transparent: cfg!(windows),
+        ..Default::default()
+    }
+}
+
 /// Which decorations to ask for. Server-side by default; debug builds can
 /// try the client-side look on any desktop with `ROLLCOPY_CSD=1`.
 pub(crate) fn requested_decorations() -> Option<WindowDecorations> {

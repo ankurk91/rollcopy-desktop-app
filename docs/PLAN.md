@@ -20,7 +20,7 @@ not the app id. Licence: MIT.
 
 | In | Out |
 |---|---|
-| Ubuntu 24.04+ / Linux Mint 22+, X11 and Wayland, amd64; Windows 11 x64 (installer or zip, needs Apple Devices; ffmpeg optional, user-installed; see NOTES.md) | macOS; Windows code signing (not yet) |
+| Ubuntu 24.04+ / Linux Mint 22+, X11 and Wayland, amd64; Windows 11 or 10 22H2 x64 (installer or zip, needs Apple Devices; ffmpeg optional, user-installed; see NOTES.md) | macOS; Windows code signing (not yet) |
 | iPhone / iPad over a USB cable | Wi-Fi (built and dropped: the phone disconnects when its screen turns off; NOTES.md), iCloud Photos download; Android phones (not planned, ever) |
 | Browse, search, preview, inspect, copy | Deleting from or writing to the phone (§2a, §12) |
 | HEIC → JPG, MOV → MP4 on copy; Live Photos as stills (motion optional) | Editing photos, music, importing into the phone |

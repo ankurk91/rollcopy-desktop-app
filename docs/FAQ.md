@@ -22,7 +22,7 @@ The `.deb` is for Ubuntu 24.04+ and its derivatives. The AppImage may run on oth
 with glibc 2.39 or newer, with `usbmuxd` and `ffmpeg` installed; this isn't tested yet.
 
 **Does it work on Windows?**
-Yes, on 64-bit Windows 11 (Windows 10 isn't tested yet). Download the Windows installer from
+Yes, on 64-bit Windows 11, or Windows 10 22H2 (Windows 10 isn't tested yet). Download the Windows installer from
 [Releases](https://github.com/ankurk91/rollcopy-desktop-app/releases); see the
 [README](../README.md#windows) for what to install. Videos become MP4 only if ffmpeg is installed
 (`winget install -e --id Gyan.FFmpeg`); otherwise they're copied as MOV. No macOS version is planned.

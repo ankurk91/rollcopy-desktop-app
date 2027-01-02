@@ -277,10 +277,7 @@ fn main() {
             window_decorations: widgets::requested_decorations(),
             window_background: widgets::window_background(),
             window_min_size: Some(size(px(MIN_W), px(MIN_H))),
-            titlebar: Some(TitlebarOptions {
-                title: Some(APP_NAME.into()),
-                ..Default::default()
-            }),
+            titlebar: Some(widgets::titlebar(APP_NAME)),
             ..Default::default()
         };
         // Opening a window is asynchronous (gpui-kit 0.13): the window and

@@ -16,12 +16,12 @@ use crate::view::*;
 use crate::widgets::*;
 
 impl MainView {
-    /// The toolbar. Where Rollcopy draws its own window frame (GNOME on
+    /// The toolbar. Where Rollcopy draws the title bar (Windows; GNOME on
     /// Wayland), it becomes the title bar: drag it to move the window,
     /// double-click to maximise, with minimise/maximise/close at the end.
     pub(crate) fn render_toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let bar = self.render_toolbar_row(cx);
-        if client_decorated(window) {
+        if draws_title_bar(window) {
             TitleBar::new()
                 .on_close_window(|_, window, cx| window.dispatch_action(Box::new(CloseWindow), cx))
                 // Fill the bar but leave room for the window buttons.

@@ -48,10 +48,7 @@ pub fn open(cx: &mut App) {
         window_decorations: crate::widgets::requested_decorations(),
         window_background: crate::widgets::window_background(),
         window_min_size: Some(size(px(560.), px(400.))),
-        titlebar: Some(TitlebarOptions {
-            title: Some("Rollcopy Preferences".into()),
-            ..Default::default()
-        }),
+        titlebar: Some(crate::widgets::titlebar("Rollcopy Preferences")),
         ..Default::default()
     };
     cx.default_global::<PrefsWindow>().opening = true;
@@ -561,13 +558,13 @@ impl Render for PrefsView {
         let settings =
             RenderOnce::render(Settings::new("rollcopy-prefs").pages(pages()), window, cx)
                 .into_any_element();
-        let csd = crate::widgets::client_decorated(window);
+        let csd = crate::widgets::draws_title_bar(window);
         crate::widgets::window_frame().child(
             v_flex()
                 .size_full()
                 .bg(theme.background)
                 .text_color(theme.foreground)
-                // GNOME on Wayland: draw the title bar and window buttons.
+                // Windows, and GNOME on Wayland: draw the title bar.
                 .when(csd, |d| {
                     d.child(
                         gpui_kit::component::TitleBar::new()
