@@ -569,7 +569,7 @@ impl Render for PrefsView {
                     d.child(
                         gpui_kit::component::TitleBar::new()
                             .on_close_window(|_, window, _| window.remove_window())
-                            .child(div().font_weight(FontWeight::SEMIBOLD).child("Preferences")),
+                            .child(crate::widgets::app_title("Preferences")),
                     )
                 })
                 .when_some(notice, |d, n| {
