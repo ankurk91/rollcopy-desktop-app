@@ -6,6 +6,7 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use rollcopy_library::Asset;
 
+use crate::filters::Filter;
 use crate::tree::Selection;
 use crate::view::{LibState, MainView};
 
@@ -96,6 +97,7 @@ impl MainView {
     pub(crate) fn node_menu(
         view: &WeakEntity<Self>,
         sel: Selection,
+        kind: Filter,
         count: usize,
         menu: PopupMenu,
         cx: &App,
@@ -114,13 +116,14 @@ impl MainView {
                 format!("Copy All {count} Items")
             })
             .disabled(count == 0 || this.dest_root().is_none())
-            .on_click(act(view, move |this| this.copy_in(sel))),
+            .on_click(act(view, move |this| this.copy_in(sel, kind))),
         )
     }
 
-    /// Copies everything in a sidebar node, oldest first, whatever the
-    /// grid's filter and search: what the node's count says.
-    pub(crate) fn copy_in(&mut self, sel: Selection) {
+    /// Copies everything in a sidebar node (of one kind, for the kind
+    /// rows), oldest first, whatever the grid's search: what the node's
+    /// count says.
+    pub(crate) fn copy_in(&mut self, sel: Selection, kind: Filter) {
         let LibState::Loaded { tree, library } = &self.library else {
             return;
         };
@@ -128,7 +131,7 @@ impl MainView {
         let mut assets: Vec<Asset> = library
             .assets
             .iter()
-            .filter(|a| !a.trashed && tree.contains(sel, a, show_hidden))
+            .filter(|a| !a.trashed && tree.contains(sel, a, show_hidden) && kind.matches(a))
             .cloned()
             .collect();
         assets.sort_by_key(|a| a.captured);

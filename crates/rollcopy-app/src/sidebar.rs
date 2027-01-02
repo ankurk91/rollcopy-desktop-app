@@ -1,6 +1,7 @@
-//! Left pane, in sections: Library (All Media), Years (and their months),
-//! Albums, and Collections (Hidden, Recently Deleted), with the phone
-//! pinned at the bottom.
+//! Left pane: search at the top, then in sections Library (All Media and
+//! its kinds: Photos, Videos… Selfies), Years (and their months), Albums,
+//! and Collections (Hidden, Recently Deleted), with the phone pinned at
+//! the bottom.
 //! Compact rows with a tinted selection; thin headings, no cards.
 
 use gpui_kit::assets::IconName;
@@ -13,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rollcopy_device::{DeviceInfo, Phase};
 
+use crate::filters::Filter;
 use crate::palette::RADIUS;
 use crate::tree::{LibraryTree, Selection, month_name};
 
@@ -59,9 +61,7 @@ impl MainView {
                 false,
                 cx,
             ));
-        }
-
-        if let Some(tree) = tree {
+            pane = self.kind_rows(pane, cx);
             pane = self.render_tree(pane, tree, cx);
         }
 
@@ -88,13 +88,27 @@ impl MainView {
                 .into_any_element(),
         };
 
+        // Search at the top, above the list, once there's a library.
+        let ready = tree.is_some() && matches!(self.phase, Phase::Ready { .. });
+        let search = ready.then(|| {
+            div().flex_shrink_0().px_2().pt_2().pb_1().child(
+                gpui_kit::component::input::Input::new(&self.search)
+                    .small()
+                    .cleanable(true)
+                    .prefix(Icon::new(IconName::Search).small()),
+            )
+        });
+
         v_flex()
+            .relative()
             .w(px(LEFT_W))
             .h_full()
             .flex_shrink_0()
-            .bg(theme.sidebar)
+            .bg(tint_top(&theme))
             .border_r_1()
             .border_color(theme.border)
+            .child(tint_bottom(&theme))
+            .children(search)
             .child(
                 div()
                     .id("left-pane")
@@ -393,7 +407,8 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let selected = self.selection == sel;
+        // All Media isn't selected while one kind of it is.
+        let selected = self.selection == sel && self.filter == Filter::All;
         let icon_color = if selected {
             theme.link
         } else {
@@ -435,43 +450,130 @@ impl MainView {
                 .children(icon.map(|i| Icon::new(i).small().text_color(icon_color)))
                 .into_any_element(),
         };
-        h_flex()
-            .id(id)
-            .w_full()
-            .h(px(ROW_H))
-            .px_2()
-            .gap_2()
-            .items_center()
-            .rounded(px(RADIUS))
-            .text_sm()
-            .cursor_pointer()
-            .when(selected, |d| d.bg(theme.accent))
-            .when(!selected, |d| d.hover(|s| s.bg(theme.muted)))
-            .when(greyed, |d| d.text_color(theme.muted_foreground))
-            .child(lead)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .whitespace_nowrap()
-                    .text_ellipsis()
-                    .child(label),
-            )
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .text_xs()
-                    .text_color(theme.muted_foreground)
-                    .child(count.to_string()),
-            )
+        row(id, lead, label, count, selected, greyed, &theme)
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.select(sel);
                 cx.notify();
             }))
             .context_menu({
                 let view = cx.entity().downgrade();
-                move |menu, _, cx| Self::node_menu(&view, sel, count, menu, cx)
+                move |menu, _, cx| Self::node_menu(&view, sel, Filter::All, count, menu, cx)
             })
     }
+
+    /// The kinds under All Media (Photos, Videos… Selfies), each a place
+    /// of its own. Empty ones are left out unless chosen.
+    fn kind_rows(&self, mut pane: Div, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme().clone();
+        for kind in Filter::ALL.into_iter().skip(1) {
+            let count = self.filter_counts[kind.count_index()];
+            let selected = self.selection == Selection::All && self.filter == kind;
+            if count == 0 && !selected {
+                continue;
+            }
+            let icon_color = if selected {
+                theme.link
+            } else {
+                theme.muted_foreground
+            };
+            let lead = div()
+                .flex()
+                .items_center()
+                .w(px(16.))
+                .flex_shrink_0()
+                .child(
+                    Icon::new(crate::library_bar::filter_icon(kind))
+                        .small()
+                        .text_color(icon_color),
+                )
+                .into_any_element();
+            let id = SharedString::from(format!("kind{}", kind.count_index()));
+            pane = pane.child(
+                row(
+                    id,
+                    lead,
+                    kind.label().into(),
+                    count,
+                    selected,
+                    false,
+                    &theme,
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.select_kind(kind);
+                    cx.notify();
+                }))
+                .context_menu({
+                    let view = cx.entity().downgrade();
+                    move |menu, _, cx| Self::node_menu(&view, Selection::All, kind, count, menu, cx)
+                }),
+            );
+        }
+        pane
+    }
+}
+
+/// A row's look: the lead (icon or chevron), the label and a count; the
+/// caller adds what a click does.
+fn row(
+    id: SharedString,
+    lead: AnyElement,
+    label: SharedString,
+    count: usize,
+    selected: bool,
+    greyed: bool,
+    theme: &Theme,
+) -> Stateful<Div> {
+    h_flex()
+        .id(id)
+        .w_full()
+        .h(px(ROW_H))
+        .px_2()
+        .gap_2()
+        .items_center()
+        .rounded(px(RADIUS))
+        .text_sm()
+        .cursor_pointer()
+        .when(selected, |d| d.bg(theme.accent))
+        .when(!selected, |d| d.hover(|s| s.bg(theme.muted)))
+        .when(greyed, |d| d.text_color(theme.muted_foreground))
+        .child(lead)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(label),
+        )
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .child(count.to_string()),
+        )
+}
+
+/// The sidebar's gradient, in two layers (gpui's gradients have two
+/// stops): mint at the top fading to pink by the middle, and lavender
+/// coming in towards the bottom, drawn behind the rows.
+fn tint_top(theme: &gpui_kit::component::Theme) -> Background {
+    let [top, middle, _] = crate::palette::current(theme.mode.is_dark()).sidebar_tint;
+    let c = crate::palette::hsla;
+    linear_gradient(
+        180.,
+        linear_color_stop(c(top), 0.),
+        linear_color_stop(c(middle), 0.6),
+    )
+}
+
+fn tint_bottom(theme: &gpui_kit::component::Theme) -> Div {
+    let [_, _, bottom] = crate::palette::current(theme.mode.is_dark()).sidebar_tint;
+    let lavender = crate::palette::hsla(bottom);
+    div().absolute().inset_0().bg(linear_gradient(
+        180.,
+        linear_color_stop(lavender.opacity(0.), 0.45),
+        linear_color_stop(lavender, 1.),
+    ))
 }

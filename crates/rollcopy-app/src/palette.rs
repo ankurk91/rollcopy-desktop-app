@@ -14,6 +14,9 @@ pub struct Palette {
     /// Behind everything; the transfer dock.
     pub window: u32,
     pub sidebar: u32,
+    /// The sidebar's soft gradient, top to bottom: mint, pink, lavender,
+    /// each only a little off `sidebar`.
+    pub sidebar_tint: [u32; 3],
     /// The grid, lists and dialogs.
     pub content: u32,
     /// Toolbar / title bar.
@@ -43,6 +46,7 @@ pub struct Palette {
 pub const DARK: Palette = Palette {
     window: 0x1e1f23,
     sidebar: 0x24252a,
+    sidebar_tint: [0x20292b, 0x2a2430, 0x25243a],
     content: 0x292a30,
     toolbar: 0x222329,
     elevated: 0x303137,
@@ -64,6 +68,7 @@ pub const DARK: Palette = Palette {
 pub const LIGHT: Palette = Palette {
     window: 0xe6e6ea,
     sidebar: 0xececf0,
+    sidebar_tint: [0xdceeed, 0xf0e5ed, 0xe8e6f2],
     content: 0xf7f7f9,
     toolbar: 0xe9e9ed,
     elevated: 0xffffff,
@@ -89,6 +94,11 @@ pub const RADIUS_LG: f32 = 6.;
 /// "Copied" marks on thumbnails and list rows (on a dark badge, so the
 /// same in both themes).
 pub const COPIED: u32 = DARK.success;
+
+/// The palette of the theme in use.
+pub fn current(dark: bool) -> &'static Palette {
+    if dark { &DARK } else { &LIGHT }
+}
 
 pub fn hsla(hex: u32) -> Hsla {
     rgb(hex).into()

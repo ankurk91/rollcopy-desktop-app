@@ -1,10 +1,10 @@
-//! The "already exists" and "Copy all?" prompts.
+//! The "already exists", "Copy all?" and "Copy new?" prompts.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::{ActiveTheme as _, Disableable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rollcopy_library::Asset;
@@ -16,30 +16,41 @@ use crate::view::{MainView, btn, muted};
 use super::*;
 
 impl MainView {
-    /// "Copy all N items?" before copying everything shown.
-    pub(crate) fn render_copy_all_prompt(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.copy_all_prompt {
-            return None;
-        }
+    /// "Copy all N items?" before copying everything shown, or "Copy N new
+    /// items?" before Copy new: both are big actions, so ask first (Copy
+    /// selected doesn't).
+    pub(crate) fn render_copy_prompt(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let prompt = self.copy_prompt?;
         let theme = cx.theme().clone();
-        let items: Vec<&Asset> = self
-            .visible
-            .iter()
-            .map(|&i| &self.assets()[i])
-            .filter(|a| !a.trashed)
-            .collect();
+        let new_items;
+        let items: Vec<&Asset> = match prompt {
+            CopyPrompt::All => self
+                .visible
+                .iter()
+                .map(|&i| &self.assets()[i])
+                .filter(|a| !a.trashed)
+                .collect(),
+            CopyPrompt::New => {
+                new_items = self.new_items();
+                new_items.iter().collect()
+            }
+        };
         let n = items.len();
         let bytes: u64 = items.iter().filter_map(|a| a.original_size).sum();
-        let already = items
-            .iter()
-            .filter(|a| self.is_copied(&a.device_path()))
-            .count();
         let dest = self.dest_root().map(|d| tilde(&d)).unwrap_or_default();
         let mut body = format!(
             "{} ({}) will be copied to {dest}.",
             plural(n, "item"),
             human_size(bytes)
         );
+        let already = match prompt {
+            CopyPrompt::All => items
+                .iter()
+                .filter(|a| self.is_copied(&a.device_path()))
+                .count(),
+            // New items aren't in the Save-to folder by definition.
+            CopyPrompt::New => 0,
+        };
         if already > 0 {
             body.push_str(&format!(
                 " {already} of them are copied already; {}",
@@ -50,51 +61,61 @@ impl MainView {
                 }
             ));
         }
-        let card =
-            v_flex()
-                .w(px(460.))
-                .p_5()
-                .gap_3()
-                .rounded_lg()
-                .border_1()
-                .border_color(theme.border)
-                .bg(theme.background)
-                .shadow_lg()
-                .child(
-                    div()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(format!("Copy all {}?", plural(n, "item"))),
-                )
-                .child(muted(body, &theme))
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .justify_end()
-                        .child(btn("copy-all-cancel").outline().label("Cancel").on_click(
-                            cx.listener(|this, _, window, cx| {
-                                this.copy_all_prompt = false;
+        if prompt == CopyPrompt::New {
+            body.push_str(" Hidden and Recently Deleted items are left out.");
+        }
+        let (title, yes) = match prompt {
+            CopyPrompt::All => (format!("Copy all {}?", plural(n, "item")), "Copy all"),
+            CopyPrompt::New => (format!("Copy {}?", plural(n, "new item")), "Copy new"),
+        };
+        let card = v_flex()
+            .w(px(460.))
+            .p_5()
+            .gap_3()
+            .rounded_lg()
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.background)
+            .shadow_lg()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+            .child(muted(body, &theme))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .justify_end()
+                    .child(
+                        btn("copy-prompt-cancel")
+                            .outline()
+                            .label("Cancel")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.copy_prompt = None;
                                 window.focus(&this.focus, cx);
                                 cx.notify();
-                            }),
-                        ))
-                        .child(
-                            btn("copy-all-yes")
-                                .primary()
-                                .icon(IconName::Copy)
-                                .label("Copy all")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.copy_all_prompt = false;
-                                    this.copy_visible();
-                                    window.focus(&this.focus, cx);
-                                    cx.notify();
-                                })),
-                        ),
-                );
+                            })),
+                    )
+                    .child(
+                        btn("copy-prompt-yes")
+                            .primary()
+                            .icon(IconName::Copy)
+                            .label(yes)
+                            .disabled(n == 0)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.copy_prompt = None;
+                                match prompt {
+                                    CopyPrompt::All => this.copy_visible(),
+                                    CopyPrompt::New => this.copy_new(),
+                                }
+                                window.focus(&this.focus, cx);
+                                cx.notify();
+                            })),
+                    ),
+            );
         Some(crate::widgets::overlay(
-            "copy-all-backdrop",
+            "copy-prompt-backdrop",
             card.into_any_element(),
         ))
     }
+
     // ---- conflict prompt -------------------------------------------
 
     pub(crate) fn render_conflict(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

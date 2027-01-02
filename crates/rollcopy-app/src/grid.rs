@@ -79,13 +79,23 @@ impl MainView {
         } else {
             zoomed(self.tile_target, steps)
         };
+        if self.set_tile_size(next, cx) {
+            self.zoom_slider_stale = true;
+        }
+    }
+
+    /// Sets the thumbnail size (the zoom slider, keys, Ctrl+scroll), keeps
+    /// the focused item in view, and remembers it. `false` if unchanged.
+    pub(crate) fn set_tile_size(&mut self, size: f32, cx: &mut Context<Self>) -> bool {
+        let next = size.round().clamp(TILE_MIN, TILE_MAX);
         if next == self.tile_target {
-            return;
+            return false;
         }
         self.tile_target = next;
         crate::prefs::Prefs::update_ui(cx, |ui| ui.tile_size = next);
         self.scroll_focused_into_view_later = true;
         cx.notify();
+        true
     }
 
     /// Ctrl+wheel over the grid zooms. Registered for the capture phase so

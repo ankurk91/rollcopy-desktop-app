@@ -1,11 +1,15 @@
-//! The library bar above the grid (title, filter toggles,
-//! Copied / Not copied, sort, zoom, grid/list, info) and the empty state.
+//! The library bar above the grid (title, Copied / Not copied, sort, the
+//! zoom slider, grid/list, info) and the empty state. The kinds (Photos,
+//! Videos…) are in the sidebar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _};
+use gpui_kit::component::slider::Slider;
+use gpui_kit::component::{
+    ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -23,10 +27,9 @@ impl MainView {
             .iter()
             .filter(|&&i| !self.assets()[i].trashed)
             .count();
-        let counts = self.filter_counts;
-        let count = |f: Filter| counts[f.count_index()];
-
         let title = match self.selection {
+            // A kind chosen in the sidebar (only ever with All Media).
+            Selection::All if self.filter != Filter::All => self.filter.label().to_owned(),
             Selection::All => "All Media".to_owned(),
             Selection::Year(y) => y.to_string(),
             Selection::Month(y, m) => format!("{} {y}", month_name(m)),
@@ -42,35 +45,6 @@ impl MainView {
                 _ => String::new(),
             },
         };
-
-        // Type filters: a row of toggles with an icon and a count, named in
-        // the tooltip. Empty ones are left out (unless on) to keep it short.
-        let chips: Vec<AnyElement> = Filter::ALL
-            .iter()
-            .filter(|&&f| f == Filter::All || f == self.filter || count(f) > 0)
-            .map(|&f| {
-                let n = count(f);
-                btn(("filter", f.count_index()))
-                    .xsmall()
-                    .ghost()
-                    .selected(self.filter == f)
-                    .icon(filter_icon(f))
-                    .label(if f == Filter::All {
-                        format!("All {n}")
-                    } else {
-                        n.to_string()
-                    })
-                    .tooltip(format!("{} ({n})", f.label()))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.filter = f;
-                        this.recompute_visible();
-                        // Keep arrow keys on the grid, not on the toggle.
-                        window.focus(&this.focus, cx);
-                        cx.notify();
-                    }))
-                    .into_any_element()
-            })
-            .collect();
 
         let divider = || div().w(px(1.)).h(px(16.)).mx_1().bg(theme.border);
 
@@ -132,7 +106,7 @@ impl MainView {
                                 .tooltip("Copy everything shown here")
                                 // A big action: ask first (Copy selected doesn't).
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.copy_all_prompt = true;
+                                    this.copy_prompt = Some(crate::transfers::CopyPrompt::All);
                                     cx.notify();
                                 })),
                         )
@@ -143,54 +117,28 @@ impl MainView {
                     .flex_wrap()
                     .gap_1()
                     .items_center()
-                    .children(chips)
                     .when(self.dest_root().is_some(), |d| {
-                        d.child(divider())
-                            .child(sync_chip(
-                                "s-copied",
-                                "Copied",
-                                SyncFilter::Copied,
-                                self.sync_filter,
-                                self.sync_counts[SyncFilter::Copied.count_index()],
-                                cx,
-                            ))
-                            .child(sync_chip(
-                                "s-not-copied",
-                                "Not copied",
-                                SyncFilter::NotCopied,
-                                self.sync_filter,
-                                self.sync_counts[SyncFilter::NotCopied.count_index()],
-                                cx,
-                            ))
+                        d.child(sync_chip(
+                            "s-copied",
+                            "Copied",
+                            SyncFilter::Copied,
+                            self.sync_filter,
+                            self.sync_counts[SyncFilter::Copied.count_index()],
+                            cx,
+                        ))
+                        .child(sync_chip(
+                            "s-not-copied",
+                            "Not copied",
+                            SyncFilter::NotCopied,
+                            self.sync_filter,
+                            self.sync_counts[SyncFilter::NotCopied.count_index()],
+                            cx,
+                        ))
                     })
                     .child(div().flex_1())
                     .child(self.render_sort_button(cx))
                     .when(!self.list_view, |d| {
-                        d.child(divider())
-                            .child(
-                                btn("zoom-out")
-                                    .xsmall()
-                                    .ghost()
-                                    .icon(IconName::ZoomOut)
-                                    .tooltip("Smaller thumbnails (Ctrl+−)")
-                                    .disabled(self.tile_target <= TILE_MIN)
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.zoom(-1, cx);
-                                        window.focus(&this.focus, cx);
-                                    })),
-                            )
-                            .child(
-                                btn("zoom-in")
-                                    .xsmall()
-                                    .ghost()
-                                    .icon(IconName::ZoomIn)
-                                    .tooltip("Bigger thumbnails (Ctrl+=, or Ctrl+scroll)")
-                                    .disabled(self.tile_target >= TILE_MAX)
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.zoom(1, cx);
-                                        window.focus(&this.focus, cx);
-                                    })),
-                            )
+                        d.child(divider()).child(self.render_zoom_slider(cx))
                     })
                     .child(divider())
                     .child(
@@ -243,6 +191,56 @@ impl MainView {
                     &theme,
                 ))
             })
+    }
+
+    /// Thumbnail size: a slider between a small and a big zoom icon, which
+    /// also step the size when clicked. Ctrl+scroll and Ctrl+= / Ctrl+−
+    /// still work; the slider follows them.
+    fn render_zoom_slider(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let end = |id: &'static str, icon: IconName, tip: &'static str, steps: i32| {
+            btn(id)
+                .xsmall()
+                .ghost()
+                .icon(Icon::new(icon).xsmall().text_color(theme.muted_foreground))
+                .tooltip(tip)
+                .disabled(if steps < 0 {
+                    self.tile_target <= TILE_MIN
+                } else {
+                    self.tile_target >= TILE_MAX
+                })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.zoom(steps, cx);
+                    window.focus(&this.focus, cx);
+                }))
+        };
+        h_flex()
+            .gap_1()
+            .items_center()
+            .child(end(
+                "zoom-out",
+                IconName::ZoomOut,
+                "Smaller thumbnails (Ctrl+−)",
+                -1,
+            ))
+            .child(
+                div()
+                    .id("zoom-slider")
+                    .w(px(96.))
+                    .child(Slider::new(&self.zoom_slider).accessibility_label("Thumbnail size"))
+                    .tooltip(|window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(
+                            "Thumbnail size (Ctrl+scroll over the grid)",
+                        )
+                        .build(window, cx)
+                    }),
+            )
+            .child(end(
+                "zoom-in",
+                IconName::ZoomIn,
+                "Bigger thumbnails (Ctrl+=)",
+                1,
+            ))
     }
 
     /// The sort button and its menu: what to sort by, then which way.
@@ -310,8 +308,8 @@ impl MainView {
     }
 }
 
-/// Icon for a type filter chip.
-fn filter_icon(f: Filter) -> IconName {
+/// Icon for a kind (the sidebar's rows).
+pub(crate) fn filter_icon(f: Filter) -> IconName {
     match f {
         Filter::All => IconName::LayoutGrid,
         Filter::Photos => IconName::Image,
