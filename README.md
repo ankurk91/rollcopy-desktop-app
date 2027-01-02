@@ -19,7 +19,7 @@ Plug in the phone, tap **Trust**, pick what you want, and Rollcopy copies it to
 `Pictures/Rollcopy/<phone name>/YYYY/MM/images|videos/` in your home folder, converting HEIC to JPG
 and MOV to MP4 on the way.
 
-![Rollcopy on Linux Mint in dark mode: a sidebar with the library by year and month, albums, Hidden and Recently Deleted and the phone at the bottom; a thumbnail grid with filter toggles, copied, Live and video badges and a selected photo; the info pane with photo details; the finished transfers; and the status bar with the selection's size and free space](.github/screenshot.jpg?v=3)
+![Rollcopy on Linux Mint in dark mode: a sidebar with search, the library by kind (photos, videos, Live Photos, portraits, selfies, slo-mo, cinematic, screenshots), years and the phone at the bottom; a thumbnail grid with copied / not copied filters, a zoom slider and copied, Live and video badges; the info pane with photo details; the finished transfers; and the status bar with the selection's size and free space](.github/screenshot.jpg?v=4)
 
 > **Tested on**
 > - **Linux:** Linux Mint 22 (Cinnamon, X11) with iOS 27, and Ubuntu 26.04 (GNOME, Wayland) in a

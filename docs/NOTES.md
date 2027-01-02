@@ -267,6 +267,10 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   the box with the background colour and draw the new text at the same origin. Pick replacement
   names of the same width (e.g. a neutral first name) so icons don't shift. Save as JPEG ~82 quality
   and bump the `?v=N` on the README link so GitHub's image cache refreshes.
+- Photos: swap each picture for a free-licence stock photo (picsum.photos serves Unsplash ones by id), never
+  one from an image search. Grid tiles are 114 px (a 2 px border around 110 px of picture) on a 122 px pitch.
+  Redraw the marks as the app does: a 20 px disc or pill of black at 55 %, 6 px in from the tile's edge,
+  with the Lucide SVG at 12 px. At stroke width 2.6 (not 2) it matches gpui's heavier small icons.
 
 ## Keeping the computer awake
 
