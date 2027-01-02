@@ -316,7 +316,12 @@ impl MainView {
             if self.config.app.notify_when_done && in_background {
                 match &self.transfers.paused {
                     Some(reason) => crate::notify::send("Copying paused", reason.clone()),
-                    None => crate::notify::send("Copying resumed", String::new()),
+                    // A pause also ends when everything is cancelled:
+                    // nothing resumes then.
+                    None if self.unfinished_transfers() > 0 => {
+                        crate::notify::send("Copying resumed", String::new())
+                    }
+                    None => {}
                 }
             }
             self.notified_pause = self.transfers.paused.clone();

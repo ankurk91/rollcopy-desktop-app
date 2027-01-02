@@ -266,6 +266,22 @@ impl<O: Opener> Manager<O> {
             .or_else(|| self.user_paused.then(|| "Paused".to_owned()))
     }
 
+    /// Everything was cancelled: a pause has nothing left to hold back, so
+    /// it ends. Otherwise the tray offers Resume for an empty queue, and the
+    /// next copy waits for a Resume nobody knows is needed.
+    fn unpause_if_idle(&mut self) {
+        if !self.idle() || self.pause_reason().is_none() {
+            return;
+        }
+        self.user_paused = false;
+        self.space_paused = None;
+        if self.device_paused.take().is_some() {
+            self.conns.clear();
+            self.stop_probe();
+        }
+        self.emit(QueueEvent::Paused { reason: None });
+    }
+
     fn cancel(&mut self, id: JobId) {
         let Some(job) = self.jobs.get(&id) else {
             return;
@@ -324,7 +340,10 @@ impl<O: Opener> Manager<O> {
                     reason: self.pause_reason(),
                 });
             }
-            QueueCommand::Cancel(id) => self.cancel(id),
+            QueueCommand::Cancel(id) => {
+                self.cancel(id);
+                self.unpause_if_idle();
+            }
             QueueCommand::CancelAll => {
                 let mut ids: Vec<JobId> = self
                     .jobs
@@ -336,6 +355,7 @@ impl<O: Opener> Manager<O> {
                 for id in ids {
                     self.cancel(id);
                 }
+                self.unpause_if_idle();
             }
             QueueCommand::Resume => {
                 self.user_paused = false;
