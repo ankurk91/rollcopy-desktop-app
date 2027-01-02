@@ -1,5 +1,5 @@
 //! Left pane: search at the top, then in sections Library (All Media and
-//! its kinds: Photos, Videos… Selfies), Years (and their months), Albums,
+//! its kinds: Photos, Videos… Screenshots), Years (and their months), Albums,
 //! and Collections (Hidden, Recently Deleted), with the phone pinned at
 //! the bottom.
 //! Compact rows with a tinted selection; thin headings, no cards.
@@ -268,10 +268,19 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> Div {
         let theme = cx.theme().clone();
-        if !tree.years.is_empty() || tree.undated > 0 {
+        let years_open = self.years_open || tree.years.is_empty();
+        if !tree.years.is_empty() {
+            pane = pane.child(self.section_header(
+                "YEARS",
+                tree.years.len(),
+                self.years_open,
+                |this| this.years_open = !this.years_open,
+                cx,
+            ));
+        } else if tree.undated > 0 {
             pane = pane.child(heading("YEARS", &theme));
         }
-        for y in &tree.years {
+        for y in tree.years.iter().filter(|_| years_open) {
             let open = self.expanded.contains(&y.year);
             pane = pane.child(self.tree_row(
                 format!("y{}", y.year).into(),
@@ -298,7 +307,7 @@ impl MainView {
                 }
             }
         }
-        if tree.undated > 0 {
+        if tree.undated > 0 && years_open {
             pane = pane.child(self.tree_row(
                 "undated".into(),
                 None,
@@ -313,7 +322,13 @@ impl MainView {
 
         if !tree.albums.is_empty() {
             let open = self.albums_open;
-            pane = pane.child(self.albums_header(tree.albums.len(), open, cx));
+            pane = pane.child(self.section_header(
+                "ALBUMS",
+                tree.albums.len(),
+                open,
+                |this| this.albums_open = !this.albums_open,
+                cx,
+            ));
             if open {
                 for (i, (name, n)) in tree.albums.iter().enumerate() {
                     pane = pane.child(self.tree_row(
@@ -333,8 +348,18 @@ impl MainView {
         let hidden = self.config.library.show_hidden && tree.hidden > 0;
         let deleted = self.config.library.show_recently_deleted;
         if hidden || deleted {
-            pane = pane.child(heading("COLLECTIONS", &theme));
+            pane = pane.child(self.section_header(
+                "COLLECTIONS",
+                usize::from(hidden) + usize::from(deleted),
+                self.collections_open,
+                |this| this.collections_open = !this.collections_open,
+                cx,
+            ));
         }
+        let (hidden, deleted) = (
+            hidden && self.collections_open,
+            deleted && self.collections_open,
+        );
         if hidden {
             pane = pane.child(self.tree_row(
                 "hidden".into(),
@@ -363,17 +388,19 @@ impl MainView {
         pane
     }
 
-    /// The ALBUMS heading: opens and closes the list of albums (not a
-    /// selection).
-    pub(crate) fn albums_header(
+    /// A section heading (YEARS, ALBUMS, COLLECTIONS) that hides and
+    /// shows its rows, with how many there are and a chevron.
+    fn section_header(
         &self,
+        text: &'static str,
         count: usize,
         open: bool,
+        toggle: fn(&mut Self),
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme().clone();
-        heading("ALBUMS", &theme)
-            .id("albums")
+        heading(text, &theme)
+            .id(text)
             .gap_1()
             .rounded(px(RADIUS))
             .cursor_pointer()
@@ -387,8 +414,8 @@ impl MainView {
                 })
                 .xsmall(),
             )
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.albums_open = !this.albums_open;
+            .on_click(cx.listener(move |this, _, _, cx| {
+                toggle(this);
                 cx.notify();
             }))
     }
@@ -461,7 +488,7 @@ impl MainView {
             })
     }
 
-    /// The kinds under All Media (Photos, Videos… Selfies), each a place
+    /// The kinds under All Media (Photos, Videos… Screenshots), each a place
     /// of its own. Empty ones are left out unless chosen.
     fn kind_rows(&self, mut pane: Div, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();

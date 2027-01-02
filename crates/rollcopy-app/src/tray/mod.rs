@@ -64,9 +64,11 @@ pub struct TrayState {
     /// Copies are queued or running (Pause/Resume makes sense).
     pub active: bool,
     pub paused: bool,
-    /// Draw the glyph dark (for a light panel). Panels are dark by default
-    /// on Mint, Ubuntu, GNOME and KDE; the app's light theme is the best
-    /// hint there is that the panel may be light.
+    /// Draw the glyph dark (for a light panel): the system prefers light.
+    /// The panel follows the system's setting, not Rollcopy's theme (a dark
+    /// system with Rollcopy set to light left a dark icon on a dark panel).
+    /// Windows reads the taskbar's own setting and uses this only if that
+    /// fails.
     pub light_panel: bool,
 }
 

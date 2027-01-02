@@ -305,8 +305,8 @@ impl MainView {
     }
 
     /// Runs after every worker event: tray state, finished-batch handling.
-    pub(crate) fn after_event(&mut self, window: &Window, cx: &App) {
-        self.sync_tray(cx);
+    pub(crate) fn after_event(&mut self, window: &Window) {
+        self.sync_tray();
         // No sleep while copies run; paused (phone gone, disk full, or by
         // hand) or finished lets the computer sleep again.
         crate::awake::set(self.unfinished_transfers() > 0 && self.transfers.paused.is_none());
@@ -397,7 +397,7 @@ impl MainView {
     }
 
     /// Sends the tray what it should show, if that changed.
-    pub(crate) fn sync_tray(&mut self, cx: &App) {
+    pub(crate) fn sync_tray(&mut self) {
         use crate::tray::{TrayState, TrayStatus};
         use rollcopy_queue::JobState;
         let rows = &self.transfers.rows;
@@ -449,7 +449,8 @@ impl MainView {
             device,
             active: unfinished > 0,
             paused: self.transfers.paused.is_some(),
-            light_panel: !gpui_kit::component::ActiveTheme::theme(cx).is_dark(),
+            // The panel follows the system's light or dark, not Rollcopy's.
+            light_panel: !self.os_dark,
         };
         if self.last_tray.as_ref() != Some(&state) {
             crate::tray::show(&self.tray_tx, &state);
