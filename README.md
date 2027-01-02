@@ -30,8 +30,8 @@ and MOV to MP4 on the way.
 
 - **Browse the Photos library**: by year and month, or by **album**, with month headings in the
   grid; zoomable thumbnails; sort by date, name, size or type; keyboard navigation.
-- **Filters** for photos, videos, edited, favourites, Live Photos, screenshots and selfies, and
-  copied / not copied; **search** by name, caption, keyword, place, album, app or camera (Ctrl+F),
+- **Kinds** in the sidebar: photos, videos, favourites, Live Photos, portraits, selfies, slo-mo,
+  cinematic and screenshots; **filters** for copied / not copied; **search** by name, caption, keyword, place, album, app or camera (Ctrl+F),
   and by what's in the photo ("dog", "beach", text in it) using the labels the iPhone itself gave it.
 - **Right-click menus**: on items (Copy, Open, Show in Folder, Select All, info) and on years,
   months and albums in the sidebar (copy everything in it).

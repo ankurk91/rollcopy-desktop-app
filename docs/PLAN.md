@@ -149,7 +149,8 @@ Ready → device info → Photos library
 accent; the sidebar has a soft mint → pink → lavender gradient (a real blur of what's behind the window
 works only on Windows 11 and KDE Wayland, so none). Every colour is in `crates/rollcopy-app/src/palette.rs`; `theme.rs` maps it onto gpui-component's
 tokens. Follows the system light/dark setting unless one is picked. Under client-side decorations (GNOME
-Wayland; tested on Ubuntu 26.04 in VirtualBox) the app draws its own title bar.
+Wayland; tested on Ubuntu 26.04 in VirtualBox) the app draws its own title bar, with the toolbar in it. On
+Windows it draws a slim one in its theme (icon, name, Windows' buttons) above the toolbar.
 
 **Toolbar:** *Save to* field (per device, default `~/Pictures/Rollcopy/<device name>/`, 📁 picks another);
 Copy selected, Copy new (everything not yet copied, never Hidden or Recently Deleted; asks first, with the
@@ -157,9 +158,11 @@ count, size and folder, like Copy all),
 Reload, Preferences, theme toggle, GitHub, and the ☰ menu: Preferences (Ctrl+,), Check for Updates (not in
 Flatpak), View on GitHub, Report an Issue, Getting Started, Keyboard Shortcuts (F1), About, Quit (Ctrl+Q).
 
-**Sidebar:** search at the top (Ctrl+F), then LIBRARY (All Media, then its kinds: Photos, Videos, Edited, Favourites, Live,
-Screenshots, Selfies, each with its count for the whole library; empty ones are left out), YEARS (year → month by capture date, then Undated), ALBUMS (collapsible),
-COLLECTIONS (Hidden, Recently Deleted, each only when enabled in Preferences). The phone card at the bottom:
+**Sidebar:** search at the top (Ctrl+F), then LIBRARY (All Media, then its kinds: Photos, Videos, Favourites,
+Live Photos, Portraits, Selfies, Slo-mo, Cinematic, Screenshots, each with its count for the whole library;
+empty ones are left out), YEARS (year → month by capture date, then Undated), ALBUMS, COLLECTIONS (Hidden,
+Recently Deleted, each only when enabled in Preferences). YEARS, ALBUMS and COLLECTIONS fold up from their
+headings. The phone card at the bottom:
 name, battery, model and iOS, storage bar; "Details" shows serial, UDID and the iCloud Backup hint.
 - **Hidden album:** locked behind Face ID on the phone, so by default its items are left out everywhere and
   their cached thumbnails deleted. When shown, they get their own node (never in All Media or "Copy all"),
@@ -174,7 +177,8 @@ name, battery, model and iOS, storage bar; "Details" shows serial, UDID and the 
   start.
 - Square tiles, 80–300 px (a slider above the grid, Ctrl+=/−/0, Ctrl+scroll), virtualised: only visible rows are built and only their
   thumbnails requested, newest request first (`ROLLCOPY_DEV_REPEAT=N` multiplies a small library for testing).
-  Tile marks: video duration, Edited, Live, and a green double tick when copied to the current destination.
+  Tile marks: video duration, Live, and a green double tick when copied to the current destination (Edited
+  shows as a tag in the list and the info pane, not on the tile).
 - List view: name, date, size, file size, tags, copied mark; no thumbnails requested.
 - Selection: click, Ctrl/Shift+click, Ctrl+A, Esc; arrows move focus (Shift extends), Space/Enter opens the
   viewer, double-click opens the system app.
@@ -190,8 +194,8 @@ to the exact screen size (gpui's own scaling looks soft); the current photo and 
 parallel; a label says what's still loading. Decoded images are released when the viewer closes.
 
 **Status bar** (always last): what's on screen ("660 items · 600 photos · 60 videos · 12.4 GB") or the
-selection with its conversions; short messages that fade after 4–15 s; free space on the destination disk
-(amber when the selection won't fit), read off the UI thread at most every 20 s.
+selection with its conversions; short messages that fade after 4–15 s; free space on the destination disk,
+named ("on C:", a USB drive's name, or "on this computer"; amber when the selection won't fit), read off the UI thread at most every 20 s.
 
 **Transfer dock** (above the status bar): collapsed, one line with status icon, headline ("Copying 3 of 40"),
 progress with size and time left, the current file, and Pause/Resume, Export error report, Open folder,
@@ -307,8 +311,8 @@ check. The startup check only speaks when there's an update. Never downloads any
 
 A purple film roll unrolling into a download arrow on a light rounded square
 (`packaging/icons/io.github.ankurk91.rollcopy-desktop-app.svg`), used by the `.desktop` file, notifications
-and About. The tray draws its own flat glyph (`tray.svg`) at runtime with `resvg`, recoloured for the theme,
-plus a status dot.
+and About. The tray draws its own flat glyph (`tray.svg`) at runtime with `resvg`, recoloured for the system's light or
+dark setting (the panel's, not Rollcopy's theme), plus a status dot.
 
 ## 10. Repo, packaging and release
 

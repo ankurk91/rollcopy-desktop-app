@@ -137,9 +137,13 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 
 - **Notifications on Cinnamon** vanish instantly if the sender's D-Bus connection closes
   (`_onNameVanished`): use one long-lived zbus connection.
+- **Kinds from Photos.sqlite** (iOS 27): slo-mo is `ZKINDSUBTYPE` 101 on a video; `ZDEPTHTYPE` is 1 on
+  Portrait photos (Live Portraits too) and 2 on Cinematic videos. The DCIM fallback knows none of them.
 - **Tray:** StatusNotifierItem via `ksni`; Cinnamon needs xapp-sn-watcher, GNOME the AppIndicator
-  extension. The icon is a flat one-colour glyph (`packaging/icons/tray.svg`) recoloured for the app's
-  theme; the full-colour icon was mush at 16–22 px. Panels don't tell apps their colour.
+  extension. The icon is a flat one-colour glyph (`packaging/icons/tray.svg`) recoloured for the system's
+  light or dark setting (the portal's colour scheme), not the app's theme: a dark desktop with
+  Rollcopy set to light drew a dark icon on Mint's dark panel. The full-colour icon was mush at
+  16–22 px. Panels don't tell apps their own colour.
 - **GNOME on Wayland has no server-side decorations**: the app draws its own title bar (gpui-component
   `TitleBar`) when `window.window_decorations()` is `Client`. Gotchas: the window-button icons
   (`WindowClose/Minimize/Maximize/Restore`) must be registered in `icon_assets!` or the buttons draw
@@ -279,9 +283,13 @@ Windows 11 VM with USB passthrough.
   Apple Devices needs it too. Windows 10 isn't tested yet.
 - **Title bar in Rollcopy's theme:** Windows' own follows the system light/dark setting, not Rollcopy's,
   so both windows ask gpui to hide it (`TitlebarOptions::appears_transparent`) and draw gpui-component's
-  `TitleBar`, as on GNOME/Wayland. Windows keeps the frame and shadow; the buttons and the drag area are
-  marked as window-control areas, so Windows itself minimises, maximises, closes (the same close as
-  before, to the tray during a copy), shows snap layouts and maximises on a double-click.
+  `TitleBar`. Windows keeps the frame and shadow; the buttons and the drag area are marked as
+  window-control areas, so Windows itself minimises, maximises, closes (the same close as before, to
+  the tray during a copy), shows snap layouts and maximises on a double-click.
+- **Nothing inside that `TitleBar` can be clicked on Windows:** its whole content is the drag area
+  (`WindowControlArea::Drag`, a caption hit-test), so Windows takes every click there. The toolbar's
+  buttons did nothing when it sat in the title bar, as it does on GNOME/Wayland. On Windows the title
+  bar holds only the icon and name, with the toolbar as a row below it.
 - **"Is the phone service there?"** is a connect to 127.0.0.1:27015 (async in the watcher, 300 ms at
   most). Installed but not running looks like not installed, so the guide says "Install or open Apple
   Devices". The Store version's service isn't listed in Services, so the docs don't send people there.
@@ -337,7 +345,7 @@ Windows 11 VM with USB passthrough.
 - **Releases** add `rollcopy-<version>-windows-x86_64.zip` and `…-setup.exe` (release.yml); a release
   needs both the Linux and the Windows build. No code signing (no budget), so SmartScreen warns
   on first run.
-- **Not done yet:** a title bar in Rollcopy's theme, code signing.
+- **Not done yet:** code signing.
 
 ## Ideas checked and turned down
 

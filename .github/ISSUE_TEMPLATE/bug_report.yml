@@ -22,6 +22,19 @@ body:
         1. Connect the iPhone
         2. Select a month and press Copy
         3. …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Paste the end of `rollcopy.log` (the lines from around when it happened).
+        In Rollcopy: *Menu → Open Logs Folder*. Or find it here:
+        - Linux: `~/.local/state/rollcopy/rollcopy.log`
+        - Flatpak: `~/.var/app/io.github.ankurk91.rollcopy-desktop-app/.local/state/rollcopy/rollcopy.log`
+        - Windows: `%LOCALAPPDATA%\ankurk91\rollcopy\data\rollcopy.log`
+
+        The log leaves out your phone's name and serial, file names and folder paths.
+      render: text
   - type: input
     id: version
     attributes:
@@ -59,4 +72,8 @@ body:
       options:
         - .deb
         - AppImage
+        - Tarball (portable)
+        - Flatpak
+        - Windows installer
+        - Windows zip (portable)
         - Built from source
