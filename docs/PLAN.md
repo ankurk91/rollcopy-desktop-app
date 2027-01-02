@@ -133,28 +133,32 @@ Ready → device info → Photos library
 ## 6. Interface
 
 ```
-┌ [Save to 📁]            🔍 Search           [Copy selected (n)] [Copy new (n)] ⟳ ⚙ ◐ GitHub ☰ ┐
+┌ [Save to 📁]                                [Copy selected (n)] [Copy new (n)] ⟳ ⚙ ◐ GitHub ☰ ┐
 ├ Sidebar ─────┬ Library bar: title · Select all · Copy all ─────────────┬ Info ───────────┤
-│ LIBRARY      │ filter chips · Copied/Not copied · sort · zoom · ▦/☰ · ▯ │ preview          │
-│ YEARS ▸ ▾    │ month headings + thumbnail grid (or list)                │ name · type · date│
-│ ALBUMS       │                                                          │ Copy Open Show   │
-│ COLLECTIONS  │                                                          │ DETAILS SOURCE   │
-│ 📱 phone card │                                                          │ LOCATION COPY    │
+│ 🔍 Search     │ Copied/Not copied · sort · −━━●━━+ · ▦/☰ · ▯            │ preview          │
+│ LIBRARY      │ month headings + thumbnail grid (or list)                │ name · type · date│
+│ YEARS ▸ ▾    │                                                          │ Copy Open Show   │
+│ ALBUMS       │                                                          │ DETAILS SOURCE   │
+│ COLLECTIONS  │                                                          │ LOCATION COPY    │
+│ 📱 phone card │                                                          │                  │
 ├ Transfer dock (while there are transfers) ──────────────────────────────────────────────┤
 └ Status bar: what's on screen / selection / messages ·················· free space on disk ┘
 ```
 
 **Look:** compact media library, graphite greys (dark) or light greys (light), thin separators, one purple
-accent. Every colour is in `crates/rollcopy-app/src/palette.rs`; `theme.rs` maps it onto gpui-component's
+accent; the sidebar has a soft mint → pink → lavender gradient (a real blur of what's behind the window
+works only on Windows 11 and KDE Wayland, so none). Every colour is in `crates/rollcopy-app/src/palette.rs`; `theme.rs` maps it onto gpui-component's
 tokens. Follows the system light/dark setting unless one is picked. Under client-side decorations (GNOME
 Wayland; tested on Ubuntu 26.04 in VirtualBox) the app draws its own title bar.
 
 **Toolbar:** *Save to* field (per device, default `~/Pictures/Rollcopy/<device name>/`, 📁 picks another);
-search centred (Ctrl+F); Copy selected, Copy new (everything not yet copied, never Hidden or Recently Deleted),
+Copy selected, Copy new (everything not yet copied, never Hidden or Recently Deleted; asks first, with the
+count, size and folder, like Copy all),
 Reload, Preferences, theme toggle, GitHub, and the ☰ menu: Preferences (Ctrl+,), Check for Updates (not in
 Flatpak), View on GitHub, Report an Issue, Getting Started, Keyboard Shortcuts (F1), About, Quit (Ctrl+Q).
 
-**Sidebar:** LIBRARY (All Media), YEARS (year → month by capture date, then Undated), ALBUMS (collapsible),
+**Sidebar:** search at the top (Ctrl+F), then LIBRARY (All Media, then its kinds: Photos, Videos, Edited, Favourites, Live,
+Screenshots, Selfies, each with its count for the whole library; empty ones are left out), YEARS (year → month by capture date, then Undated), ALBUMS (collapsible),
 COLLECTIONS (Hidden, Recently Deleted, each only when enabled in Preferences). The phone card at the bottom:
 name, battery, model and iOS, storage bar; "Details" shows serial, UDID and the iCloud Backup hint.
 - **Hidden album:** locked behind Face ID on the phone, so by default its items are left out everywhere and
@@ -163,12 +167,12 @@ name, battery, model and iOS, storage bar; "Details" shows serial, UDID and the 
 - **Recently Deleted:** listed greyed out, never copied.
 
 **Grid:**
-- Filters: All / Photos / Videos / Edited / Favourites / Live / Screenshots / Selfies, plus Copied / Not
-  copied; they combine with the sidebar node. Sort by date (default, newest first), name, size or type;
+- The kinds are places in the sidebar, like in Photos: choosing Videos shows every video, choosing a year
+  or album shows all of it. Copied / Not copied are toggles above the grid and combine with any node. Sort by date (default, newest first), name, size or type;
   month headings (with "Select" per month) only in date order.
 - Search matches name, place, albums, source app, camera, captions, keywords and the phone's labels, by word
   start.
-- Square tiles, 80–300 px (Ctrl+=/−/0, Ctrl+scroll), virtualised: only visible rows are built and only their
+- Square tiles, 80–300 px (a slider above the grid, Ctrl+=/−/0, Ctrl+scroll), virtualised: only visible rows are built and only their
   thumbnails requested, newest request first (`ROLLCOPY_DEV_REPEAT=N` multiplies a small library for testing).
   Tile marks: video duration, Edited, Live, and a green double tick when copied to the current destination.
 - List view: name, date, size, file size, tags, copied mark; no thumbnails requested.

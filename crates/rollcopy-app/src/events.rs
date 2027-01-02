@@ -49,6 +49,7 @@ impl MainView {
                     self.revealed.clear();
                     self.library = LibState::None;
                     self.selection = Selection::All;
+                    self.filter = crate::filters::Filter::All;
                     self.show_details = false;
                     self.clear_status();
                     self.thumbs.clear();

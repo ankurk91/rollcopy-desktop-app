@@ -92,8 +92,9 @@ impl MainView {
                         .label(format!("Copy new ({new})"))
                         .tooltip("Copy everything not copied yet (not Hidden or Recently Deleted)")
                         .disabled(new == 0)
+                        // A big action: ask first, like Copy all.
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.copy_new();
+                            this.copy_prompt = Some(super::CopyPrompt::New);
                             cx.notify();
                         })),
                 )

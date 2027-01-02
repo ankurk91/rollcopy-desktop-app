@@ -1,16 +1,19 @@
-//! Filter chips (Photos, Videos, Edited; Copied / Not copied): their
-//! counts and the list of items the grid shows. What each filter, search
+//! Kinds (Photos, Videos, Edited…, in the sidebar) and Copied / Not
+//! copied (above the grid): their counts and the list of items the grid
+//! shows. What each filter, search
 //! and sort means is in rollcopy-library, with its tests.
 
 use gpui_kit::*;
 pub(crate) use rollcopy_library::{Filter, Query, Sort, SortKey, SyncFilter, is_new, sort_items};
 
+use crate::tree::Selection;
 use crate::view::*;
 
 impl MainView {
-    /// Rebuilds the chip counts for the current tree selection. Copied state
-    /// comes from [`MainView::refresh_copied`]; items not checked yet count
-    /// as not copied.
+    /// Rebuilds the counts: each kind in the whole library (the sidebar's
+    /// rows, like All Media's count), and copied / not copied for what the
+    /// grid shows. Copied state comes from [`MainView::refresh_copied`];
+    /// items not checked yet count as not copied.
     pub(crate) fn recount(&mut self) {
         let (sel, filter) = (self.selection, self.filter);
         let show_hidden = self.config.library.show_hidden;
@@ -22,17 +25,16 @@ impl MainView {
         let mut counts = [0; Filter::ALL.len()];
         let mut sync = [0; 3];
         let query = Query::new(&self.query);
-        for a in library
-            .assets
-            .iter()
-            .filter(|a| tree.contains(sel, a, show_hidden) && query.matches(a))
-        {
+        for a in library.assets.iter() {
+            if !tree.contains(Selection::All, a, show_hidden) {
+                continue;
+            }
             for (n, f) in counts.iter_mut().zip(Filter::ALL) {
                 if f.matches(a) {
                     *n += 1;
                 }
             }
-            if !filter.matches(a) {
+            if !(tree.contains(sel, a, show_hidden) && query.matches(a) && filter.matches(a)) {
                 continue;
             }
             let copied = self.is_copied(&a.device_path());

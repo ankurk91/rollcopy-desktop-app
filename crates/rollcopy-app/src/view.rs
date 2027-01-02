@@ -22,6 +22,8 @@ use gpui_kit::*;
 use rollcopy_device::Phase;
 use rollcopy_library::Library;
 
+use gpui_kit::component::slider::{SliderEvent, SliderState};
+
 use crate::prefs::Prefs;
 use crate::theme::{self};
 use crate::transfers::Transfers;
@@ -138,6 +140,8 @@ pub struct MainView {
     pub(crate) library: LibState,
     /// Left-pane tree selection.
     pub(crate) selection: Selection,
+    /// A kind chosen in the sidebar (Photos, Videos…). Only with
+    /// `Selection::All`: choosing anything else in the tree clears it.
     pub(crate) filter: Filter,
     pub(crate) expanded: HashSet<i32>,
     pub(crate) show_details: bool,
@@ -167,8 +171,8 @@ pub struct MainView {
     pub(crate) copied_for: Option<rollcopy_queue::Settings>,
     /// Bumped per copied-state scan; older scans' results are dropped.
     pub(crate) copied_gen: u64,
-    /// Items per filter chip for the current tree selection, cached so the
-    /// header doesn't walk the whole library every frame.
+    /// Items of each kind in the whole library (the sidebar's kind rows),
+    /// cached so it isn't walked every frame.
     pub(crate) filter_counts: [usize; crate::filters::Filter::ALL.len()],
     pub(crate) sync_filter: SyncFilter,
     /// All / copied / not copied, for the current tree selection and filter.
@@ -179,6 +183,11 @@ pub struct MainView {
     pub(crate) sort: crate::filters::Sort,
     /// Thumbnail size the user zoomed to (see `grid::TILE_*`).
     pub(crate) tile_target: f32,
+    /// The zoom slider above the grid.
+    pub(crate) zoom_slider: Entity<SliderState>,
+    /// The size changed another way (keys, Ctrl+scroll): move the slider's
+    /// thumb at the next render, which has the window it needs.
+    pub(crate) zoom_slider_stale: bool,
     /// Touchpad Ctrl+scroll not yet turned into a zoom step.
     pub(crate) zoom_pixels: f32,
     /// After a zoom the columns change: bring the focused item back into
@@ -218,8 +227,8 @@ pub struct MainView {
     pub(crate) preview_open: bool,
     /// "Copies are still running" prompt on window close.
     pub(crate) quit_prompt: bool,
-    /// "Copy all N items?" is showing.
-    pub(crate) copy_all_prompt: bool,
+    /// "Copy all N items?" or "Copy N new items?" is showing.
+    pub(crate) copy_prompt: Option<crate::transfers::CopyPrompt>,
     pub(crate) about_open: bool,
     pub(crate) shortcuts_open: bool,
     /// First-run guide (`welcome.rs`).
@@ -288,6 +297,23 @@ impl MainView {
         let appearance = cx.observe_window_appearance(window, |this, window, cx| {
             theme::apply(this.config.app.theme.into(), window, cx);
             this.sync_tray(cx);
+        });
+        let saved_tile = Prefs::get(cx).ui.tile_size;
+        let tile_target = if saved_tile > 0. {
+            saved_tile.clamp(crate::grid::TILE_MIN, crate::grid::TILE_MAX)
+        } else {
+            crate::grid::TILE_DEFAULT
+        };
+        let zoom_slider = cx.new(|_| {
+            SliderState::new()
+                .min(crate::grid::TILE_MIN)
+                .max(crate::grid::TILE_MAX)
+                .step(1.)
+                .default_value(tile_target)
+        });
+        let zoomed = cx.subscribe(&zoom_slider, |this, _, ev: &SliderEvent, cx| {
+            let (SliderEvent::Change(v) | SliderEvent::Release(v)) = ev;
+            this.set_tile_size(v.start(), cx);
         });
         let search = cx.new(|cx| {
             gpui_kit::component::input::InputState::new(window, cx).placeholder("Search (Ctrl+F)")
@@ -370,13 +396,9 @@ impl MainView {
             search,
             query: String::new(),
             new_count: 0,
-            tile_target: if saved_ui.tile_size > 0. {
-                saved_ui
-                    .tile_size
-                    .clamp(crate::grid::TILE_MIN, crate::grid::TILE_MAX)
-            } else {
-                crate::grid::TILE_DEFAULT
-            },
+            tile_target,
+            zoom_slider,
+            zoom_slider_stale: false,
             zoom_pixels: 0.,
             scroll_focused_into_view_later: false,
             grid_scroll: UniformListScrollHandle::new(),
@@ -400,7 +422,7 @@ impl MainView {
             in_dest: HashMap::new(),
             preview_open: false,
             quit_prompt: false,
-            copy_all_prompt: false,
+            copy_prompt: None,
             about_open: false,
             shortcuts_open: false,
             welcome_open: !saved_ui.welcomed,
@@ -416,7 +438,7 @@ impl MainView {
             was_active: false,
             notified_pause: None,
             _tasks: vec![task],
-            _subscriptions: vec![appearance, prefs, searched, activation],
+            _subscriptions: vec![appearance, prefs, searched, activation, zoomed],
         };
         this.maybe_check_on_startup(cx);
         this
@@ -494,8 +516,8 @@ impl MainView {
     /// drawn is on top). The quit prompt closes as "Keep copying", the safe
     /// choice. `false` if none was open.
     fn close_top_dialog(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.copy_all_prompt {
-            self.copy_all_prompt = false;
+        if self.copy_prompt.is_some() {
+            self.copy_prompt = None;
         } else if self.quit_prompt {
             self.quit_prompt = false;
         } else if self.update_ui.is_some() {
@@ -535,6 +557,15 @@ impl MainView {
             self.expanded.insert(y);
         }
         self.selection = sel;
+        self.filter = Filter::All;
+        self.recompute_visible();
+    }
+
+    /// Shows one kind (Photos, Videos…) from the whole library: a place in
+    /// the sidebar, like All Media.
+    pub(crate) fn select_kind(&mut self, kind: Filter) {
+        self.selection = Selection::All;
+        self.filter = kind;
         self.recompute_visible();
     }
 
@@ -566,6 +597,11 @@ impl MainView {
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
+        if std::mem::take(&mut self.zoom_slider_stale) {
+            let size = self.tile_target;
+            self.zoom_slider
+                .update(cx, |s, cx| s.set_value(size, window, cx));
+        }
         let center = self.render_center(window, cx);
         self.schedule_status_fade(cx);
         // The transfer dock (while it has rows) sits on top of the status
@@ -713,7 +749,7 @@ impl Render for MainView {
                 .children(self.render_welcome(cx))
                 .children(self.render_update_dialog(cx))
                 .children(self.render_quit_prompt(cx))
-                .children(self.render_copy_all_prompt(cx)),
+                .children(self.render_copy_prompt(cx)),
         )
     }
 }

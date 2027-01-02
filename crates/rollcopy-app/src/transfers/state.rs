@@ -300,3 +300,12 @@ mod tests {
         assert_eq!(super::took_label(Duration::from_secs(125)), "2 min 05 s");
     }
 }
+
+/// Which "Copy …?" prompt is showing (see `render_copy_prompt`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum CopyPrompt {
+    /// Everything shown in the grid.
+    All,
+    /// Everything not copied yet (`new_items`).
+    New,
+}

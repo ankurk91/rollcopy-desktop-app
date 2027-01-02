@@ -1,11 +1,11 @@
-//! The toolbar: the Save-to folder on the left, search in the centre, and
-//! on the right Copy selected / Copy new, Reload, Preferences, theme,
-//! GitHub and the ☰ menu. The phone itself is in the sidebar.
+//! The toolbar: the Save-to folder on the left, and on the right Copy
+//! selected / Copy new, Reload, Preferences, theme, GitHub and the ☰ menu.
+//! Search and the phone are in the sidebar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
 use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, TitleBar};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, TitleBar};
 use gpui_kit::*;
 use rollcopy_device::Phase;
 
@@ -39,9 +39,8 @@ impl MainView {
         }
     }
 
-    /// The Save-to folder on the left, search in the centre, the copy and
-    /// app buttons and the menu on the right. The left and right groups
-    /// share the leftover width equally, so the search box stays centred.
+    /// The Save-to folder on the left, taking the width the copy and app
+    /// buttons and the menu on the right leave. Search is in the sidebar.
     fn render_toolbar_row(&self, cx: &mut Context<Self>) -> Div {
         let ready = matches!(self.library, LibState::Loaded { .. })
             && matches!(self.phase, Phase::Ready { .. });
@@ -99,24 +98,13 @@ impl MainView {
                     .tooltip("Rollcopy on GitHub")
                     .on_click(|_, _, cx| cx.open_url(crate::update::REPO_URL)),
             );
-        let search = ready.then(|| {
-            div().w(px(260.)).min_w(px(120.)).flex_shrink_1().child(
-                gpui_kit::component::input::Input::new(&self.search)
-                    .small()
-                    .cleanable(true)
-                    .prefix(Icon::new(IconName::Search).small()),
-            )
-        });
         let left = h_flex()
             .flex_1()
-            .flex_basis(px(0.))
             .min_w_0()
             .items_center()
             .children(self.render_save_to(cx));
         let right = h_flex()
-            .flex_1()
-            .flex_basis(px(0.))
-            .min_w_0()
+            .flex_shrink_0()
             .gap_2()
             .items_center()
             .justify_end()
@@ -128,7 +116,6 @@ impl MainView {
             .items_center()
             .min_w_0()
             .child(left)
-            .children(search)
             .child(right)
     }
 }
