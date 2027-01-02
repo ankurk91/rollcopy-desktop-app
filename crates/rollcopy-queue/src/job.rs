@@ -119,29 +119,39 @@ fn remove_parts_of(dirs: &[PathBuf], pid: u32) {
 }
 
 /// Deletes `.rollcopy-<pid>-…part` files in `dir` left by a Rollcopy that
-/// crashed or was killed (audit REL-09). Files of a process that is still
-/// running are kept. Each folder is checked once per session.
-///
-/// Only Linux can look a process up by its id (`/proc`). Elsewhere a file
-/// nobody wrote to for [`ABANDONED_AFTER`] counts as left behind: a job
-/// writes its `.part` until it's done (audit #5).
+/// crashed or was killed (audit REL-09), see [`left_behind`]. A folder
+/// counts as checked only once nothing younger is left in it, so a file
+/// kept as too young goes on a later write there, the same session.
 pub(crate) fn sweep_orphans(dir: &Path) {
     static SWEPT: FolderSet = FolderSet::new();
-    if !SWEPT.first_time(dir) {
+    if SWEPT.contains(dir) {
         return;
     }
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
+    let started = started();
+    let mut done = true;
     for e in entries.flatten() {
         let name = e.file_name();
-        let name = name.to_string_lossy();
-        if let Some(pid) = orphan_pid(&name)
-            && pid != std::process::id()
-            && left_behind(pid, &e.path())
-        {
-            let _ = std::fs::remove_file(e.path());
+        let Some(pid) = orphan_pid(&name.to_string_lossy()) else {
+            continue;
+        };
+        let Ok(modified) = e.metadata().and_then(|m| m.modified()) else {
+            continue;
+        };
+        // This session's own files are its jobs' to remove.
+        if pid == std::process::id() && modified >= started {
+            continue;
         }
+        if left_behind(modified, started) {
+            let _ = std::fs::remove_file(e.path());
+        } else {
+            done = false;
+        }
+    }
+    if done {
+        SWEPT.insert(dir);
     }
 }
 
@@ -154,21 +164,25 @@ fn orphan_pid(name: &str) -> Option<u32> {
     rest.split('-').next()?.parse().ok()
 }
 
-/// See [`sweep_orphans`].
-const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(3600);
+/// See [`left_behind`].
+const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 
-fn left_behind(pid: u32, path: &Path) -> bool {
-    if cfg!(target_os = "linux") {
-        !Path::new(&format!("/proc/{pid}")).exists()
-    } else {
-        untouched_for(path, ABANDONED_AFTER)
-    }
+/// When this Rollcopy started (its queue, really): `.part` files last
+/// written before then aren't its own.
+pub(crate) fn started() -> SystemTime {
+    static STARTED: std::sync::OnceLock<SystemTime> = std::sync::OnceLock::new();
+    *STARTED.get_or_init(SystemTime::now)
 }
 
-fn untouched_for(path: &Path, age: std::time::Duration) -> bool {
-    std::fs::metadata(path)
-        .and_then(|m| m.modified())
-        .is_ok_and(|t| t.elapsed().is_ok_and(|e| e > age))
+/// A `.part` file nobody has written to since before this Rollcopy started,
+/// and not for [`ABANDONED_AFTER`] either, is left behind: a job writes its
+/// file until it's done, the instance lock rules out another Rollcopy of
+/// this user, and the wait covers one on another computer sharing the
+/// folder. The file's time, not its process id: a crashed process's id
+/// can't be told from a running one on another computer, or in Flatpak's
+/// own process list (audit #5, review #28).
+fn left_behind(modified: SystemTime, started: SystemTime) -> bool {
+    modified < started && modified.elapsed().is_ok_and(|age| age > ABANDONED_AFTER)
 }
 
 /// The temporary file a job writes next to its destination:
@@ -465,6 +479,19 @@ impl FolderSet {
 
     /// Whether `dir` is seen for the first time (and remembers it).
     fn first_time(&self, dir: &Path) -> bool {
+        self.insert(dir)
+    }
+
+    fn contains(&self, dir: &Path) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|set| set.contains(dir))
+    }
+
+    /// Remembers `dir`; whether it's new.
+    fn insert(&self, dir: &Path) -> bool {
         self.0
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -581,31 +608,51 @@ mod tests {
         assert!(name.ends_with(".heic"));
     }
 
+    fn written_at(path: &Path, when: SystemTime) {
+        std::fs::write(path, b"x").unwrap();
+        let f = std::fs::File::options().write(true).open(path).unwrap();
+        f.set_modified(when).unwrap();
+    }
+
     #[test]
-    fn orphans_of_dead_processes_are_swept() {
+    fn left_behind_parts_are_swept() {
         let dir = tempfile::tempdir().unwrap();
-        // A pid that can't be running (above the Linux maximum).
-        let dead = dir.path().join(".rollcopy-99999999-1-IMG_1.JPG.part");
+        let now = SystemTime::now();
+        let minutes = |m: u64| std::time::Duration::from_secs(m * 60);
+        // Before this run started (the test process is older than this).
+        let crashed = dir.path().join(".rollcopy-99999999-1-IMG_1.JPG.part");
+        written_at(&crashed, started() - minutes(11));
         let ours = part_path(&dir.path().join("IMG_2.JPG"));
         let photo = dir.path().join("IMG_3.JPG");
         let lookalike = dir.path().join(".rollcopy-notes.txt");
-        for p in [&dead, &ours, &photo, &lookalike] {
+        for p in [&ours, &photo, &lookalike] {
             std::fs::write(p, b"x").unwrap();
         }
-        // Not written to for two hours.
-        let old = dir.path().join(".rollcopy-99999998-1-IMG_4.JPG.part");
-        std::fs::write(&old, b"x").unwrap();
-        let two_hours_ago = SystemTime::now() - std::time::Duration::from_secs(7200);
-        let f = std::fs::File::options().write(true).open(&old).unwrap();
-        f.set_modified(two_hours_ago).unwrap();
-        drop(f);
+        // Still being written, e.g. by Rollcopy on another computer.
+        let live = dir.path().join(".rollcopy-99999998-1-IMG_4.JPG.part");
+        written_at(&live, now);
         sweep_orphans(dir.path());
-        // Linux tells a dead pid (`/proc`); elsewhere only an old file goes.
-        assert_eq!(dead.exists(), !cfg!(target_os = "linux"));
-        assert!(!old.exists());
-        assert!(ours.exists() && photo.exists() && lookalike.exists());
+        assert!(!crashed.exists());
+        assert!(live.exists() && ours.exists() && photo.exists() && lookalike.exists());
+        // A younger file kept the folder from counting as checked: once
+        // it's old enough, the next write there removes it.
+        written_at(&live, started() - minutes(11));
+        sweep_orphans(dir.path());
+        assert!(!live.exists());
         assert_eq!(orphan_pid(".rollcopy-42-7-IMG_1.JPG.part"), Some(42));
         assert_eq!(orphan_pid("IMG_1.JPG.part"), None);
+    }
+
+    /// A crash and a quick restart: the file is from before the start but
+    /// too young, in case another computer is writing it.
+    #[test]
+    fn young_parts_stay() {
+        let started = SystemTime::now();
+        let minutes = |m: u64| std::time::Duration::from_secs(m * 60);
+        assert!(!left_behind(started - minutes(2), started));
+        assert!(left_behind(started - minutes(11), started));
+        // Written after the start: another Rollcopy is at it.
+        assert!(!left_behind(started + minutes(1), started - minutes(30)));
     }
 
     #[test]

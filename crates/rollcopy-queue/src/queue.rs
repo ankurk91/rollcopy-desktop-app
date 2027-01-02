@@ -87,6 +87,8 @@ pub fn spawn_with<O: Opener>(
     history: Option<History>,
     events: UnboundedSender<QueueEvent>,
 ) -> QueueHandle {
+    // Pins the start time: `.part` files older than it aren't this run's.
+    crate::job::started();
     let (tx, rx) = mpsc::unbounded_channel();
     let manager = Manager {
         opener: Arc::new(opener),
