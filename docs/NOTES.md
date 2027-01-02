@@ -88,7 +88,12 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
   quarter-hour slack for FAT). Other files with the same name are never touched; the item goes to
   `IMG_0057 (2).JPG` (REL-01). Undated items can't be told apart.
 - Each job writes `.rollcopy-<pid>-<n>-<name>.part` beside the destination; queued jobs reserve their
-  path. Orphan `.part` files of dead processes are swept when that folder is written again.
+  path. Leftover `.part` files are swept when that folder is written again: last written before this
+  Rollcopy started (the instance lock rules out another of the same user) and over 10 minutes ago (in
+  case Rollcopy on another computer shares the folder). By the file's time on both platforms, not the
+  process id: Windows can't look one up, a pid on another computer means nothing here, and Flatpak
+  gives each run its own pid list. A folder with a younger leftover is checked again on its next write,
+  so a crash and a quick restart don't leave a multi-GB file for good (review #28).
 - The final move is no-clobber (`renameat2 NOREPLACE` or link+unlink). GVFS shares (`/run/user/…/gvfs`),
   sshfs and some FUSE drivers support neither, so it falls back to a plain rename when nothing is there
   (NEW-01).
@@ -303,8 +308,7 @@ Windows 11 VM with USB passthrough.
 - **Tray colour** follows the taskbar setting, read every 3 s: Windows changes it without telling the
   app. Commands are shown in Consolas: Windows has no `monospace` font alias.
 - **Disk space and leftovers on Windows:** jobs on one drive share its free space (the volume serial
-  number, through `winapi-util`); a `.part` file nobody wrote to for an hour is swept as left by a
-  crash, since a process can't be looked up by its id there.
+  number, through `winapi-util`). Leftover `.part` files: see "Copying and destinations".
 - **Folder names on Windows** also avoid `< > : " | ? *`, trailing dots and spaces, and reserved names
   (`CON`, `LPT1.txt`…). Linux keeps its rules, so earlier copies are still found.
 - **Installer** (`packaging/windows/rollcopy.iss`; release.yml installs Inno Setup 7.1.1 with winget,

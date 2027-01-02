@@ -236,7 +236,8 @@ Overwritten) with finish time; failed rows show the reason and Retry / Retry all
    checked before each item (item size, ×2 when converting, + 64 MB); too little pauses with "The destination
    disk is full". Items can be cancelled singly or all at once; cancelled is never a failure.
 8. **Quitting:** stop the queue (running items end as Cancelled), kill conversions (wait ≤ 0.5 s), then delete
-   this session's `.part` files. Leftovers from a crash are swept the next time that folder is written.
+   this session's `.part` files. Leftovers from a crash are swept the next time that folder is written: a
+   `.part` last written before this Rollcopy started and over 10 minutes ago.
 9. **Concurrency:** Preferences → Conversion → *Copy at once*: Automatic (4 with 8+ CPU threads, else 2) or
    1–4. Measured 2026-12-23 on a 14-thread laptop, 480 MB of default conversions: 2 workers 18–19 s, 3 workers
    14.7 s, 4 workers 13.0 s (~37 MB/s, near the cable's ~39 MB/s). HEIC conversion is the bottleneck at 2.
