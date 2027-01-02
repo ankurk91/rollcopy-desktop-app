@@ -11,9 +11,9 @@ use crate::worker::Event;
 
 struct RollcopyTray {
     state: TrayState,
-    /// Per status (idle, connected, copying, error): for a dark panel, then
+    /// Per status (idle, connected, copying, error, warning): for a dark panel, then
     /// for a light one.
-    icons: [[Vec<Icon>; 4]; 2],
+    icons: [[Vec<Icon>; TrayStatus::ALL.len()]; 2],
     events: async_channel::Sender<Event>,
 }
 
@@ -33,7 +33,7 @@ impl RollcopyTray {
         let _ = self.events.try_send(Event::Tray(a));
     }
 
-    fn icon_set(&self) -> &[Vec<Icon>; 4] {
+    fn icon_set(&self) -> &[Vec<Icon>; TrayStatus::ALL.len()] {
         &self.icons[usize::from(self.state.light_panel)]
     }
 }

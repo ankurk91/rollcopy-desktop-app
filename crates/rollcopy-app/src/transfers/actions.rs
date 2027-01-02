@@ -229,6 +229,7 @@ impl MainView {
                     if matches!(state, JobState::Done | JobState::Overwritten) {
                         self.in_dest
                             .insert(row.source.clone(), Some(row.dest.clone()));
+                        self.copied_during_scan.insert(row.source.clone());
                         self.counts_dirty = true;
                     }
                     if !matches!(state, JobState::Reading) {

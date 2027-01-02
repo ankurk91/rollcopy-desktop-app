@@ -22,15 +22,19 @@ pub enum TrayStatus {
     Connected,
     Copying,
     Error,
+    /// Nothing failed, but something needs the user (originals only in
+    /// iCloud): amber, not red.
+    Warning,
 }
 
 impl TrayStatus {
     /// Every status, in the order of [`TrayStatus::index`].
-    pub(crate) const ALL: [TrayStatus; 4] = [
+    pub(crate) const ALL: [TrayStatus; 5] = [
         TrayStatus::Idle,
         TrayStatus::Connected,
         TrayStatus::Copying,
         TrayStatus::Error,
+        TrayStatus::Warning,
     ];
 
     /// Position in [`TrayStatus::ALL`], and in each platform's icon set.
@@ -40,6 +44,7 @@ impl TrayStatus {
             TrayStatus::Connected => 1,
             TrayStatus::Copying => 2,
             TrayStatus::Error => 3,
+            TrayStatus::Warning => 4,
         }
     }
 
@@ -50,6 +55,7 @@ impl TrayStatus {
             TrayStatus::Connected => Some([34, 197, 94]),
             TrayStatus::Copying => Some([59, 130, 246]),
             TrayStatus::Error => Some([239, 68, 68]),
+            TrayStatus::Warning => Some([245, 158, 11]),
         }
     }
 }
@@ -111,5 +117,18 @@ pub(crate) fn show(updates: &async_channel::Sender<TrayState>, state: &TrayState
     {
         let _ = updates;
         windows::update(state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TrayStatus;
+
+    /// Icon sets are built from `ALL` and looked up by `index`.
+    #[test]
+    fn index_is_the_place_in_all() {
+        for (i, s) in TrayStatus::ALL.iter().enumerate() {
+            assert_eq!(s.index(), i, "{s:?}");
+        }
     }
 }

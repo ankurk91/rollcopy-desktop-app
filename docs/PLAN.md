@@ -203,7 +203,8 @@ show/hide. Expanded, a row per item (Queued → Reading → Converting → Verif
 Overwritten) with finish time; failed rows show the reason and Retry / Retry all failed.
 
 **Tray and notifications:**
-- Icon by status (idle, connected, copying with progress tooltip, error); menu: Show Rollcopy, device name,
+- Icon by status (idle, connected, copying with progress tooltip, error in red, originals only in iCloud in
+  amber); menu: Show Rollcopy, device name,
   Pause/Resume, Quit. Cinnamon needs xapp-sn-watcher (present on Mint); GNOME needs the AppIndicator extension.
 - Closing the window **during a copy** minimises it (gpui can't hide windows on Linux) and notifies; when the
   copies finish it notifies and stays in the tray. With no tray host or the preference off, closing asks
@@ -246,7 +247,8 @@ Overwritten) with finish time; failed rows show the reason and Retry / Retry all
    whose original is in iCloud. A 0-byte source is never written: the item ends as *Only in iCloud* (not a
    failure, not retried automatically, not in the error history). The dock says how many and what to do
    (Settings → Photos → *Download and Keep Originals*, then Retry or Copy new); Retry works on those rows.
-   Rollcopy does not download from iCloud (§2).
+   Rollcopy does not download from iCloud (§2). Debug builds: `ROLLCOPY_DEV_ICLOUD=N` makes the next N copies act
+   like that, to see it without such a phone.
 8. **Limits:** ffprobe 60 s; ffmpeg max(120 s, 4× length) for remux, max(600 s, 20×) for H.264. Free space is
    checked before each item (item size, ×2 when converting, + 64 MB); too little pauses with "The destination
    disk is full". Items can be cancelled singly or all at once; cancelled is never a failure.

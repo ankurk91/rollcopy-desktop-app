@@ -226,6 +226,10 @@ pub struct MainView {
     /// Where an item's copy is in the destination (the ✓ badge), by device
     /// path; `None` if it isn't copied. Filled for on-screen tiles.
     pub(crate) in_dest: HashMap<String, Option<PathBuf>>,
+    /// Items copied since the last copied-state scan started: the scan may
+    /// have looked before their file was there, so its "not copied" is
+    /// ignored for them.
+    pub(crate) copied_during_scan: HashSet<String>,
     /// Info pane shown; opens when an item is clicked, the toggle or I
     /// hides it.
     pub(crate) preview_open: bool,
@@ -430,6 +434,7 @@ impl MainView {
             },
             config,
             in_dest: HashMap::new(),
+            copied_during_scan: HashSet::new(),
             preview_open: false,
             quit_prompt: false,
             copy_prompt: None,

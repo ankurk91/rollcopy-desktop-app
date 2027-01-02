@@ -242,7 +242,7 @@ async fn run_inner(
     // With "Optimize iPhone Storage", the camera folder keeps a 0-byte file
     // where an original moved to iCloud. Copying it would save an empty
     // file that looks copied; stop before any folder or file is made.
-    if total == 0 {
+    if total == 0 || dev_pretend_in_icloud() {
         return Err(JobError::OnlyInIcloud);
     }
     if let Some(dir) = spec.dest.parent() {
@@ -507,6 +507,35 @@ impl FolderSet {
             .get_or_insert_with(std::collections::HashSet::new)
             .insert(dir.to_path_buf())
     }
+}
+
+/// Development aid: `ROLLCOPY_DEV_ICLOUD=N` makes the next N copies act
+/// as if their originals were only in iCloud (an empty file on the phone),
+/// to see that path without such a phone. Nothing is read or written for
+/// them; Retry then copies them normally. Debug builds only.
+fn dev_pretend_in_icloud() -> bool {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static LEFT: OnceLock<AtomicUsize> = OnceLock::new();
+    if !cfg!(debug_assertions) {
+        return false;
+    }
+    let left = LEFT.get_or_init(|| {
+        AtomicUsize::new(
+            std::env::var("ROLLCOPY_DEV_ICLOUD")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0),
+        )
+    });
+    let mut n = left.load(Ordering::Relaxed);
+    while n > 0 {
+        match left.compare_exchange_weak(n, n - 1, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(now) => n = now,
+        }
+    }
+    false
 }
 
 #[cfg(test)]

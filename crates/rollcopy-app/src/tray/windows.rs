@@ -26,9 +26,9 @@ struct WinTray {
     icon: TrayIcon,
     device: MenuItem,
     pause: MenuItem,
-    /// Per status (idle, connected, copying, error): for a dark taskbar,
+    /// Per status (idle, connected, copying, error, warning): for a dark taskbar,
     /// then for a light one.
-    icons: [[Option<Icon>; 4]; 2],
+    icons: [[Option<Icon>; TrayStatus::ALL.len()]; 2],
     shown: Option<TrayState>,
     /// Whether the icon shown is the one for a light taskbar.
     light: bool,

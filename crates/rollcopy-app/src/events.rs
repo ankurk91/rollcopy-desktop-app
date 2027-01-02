@@ -271,6 +271,7 @@ impl MainView {
         };
         self.copied_for = Some(settings.clone());
         self.copied_gen += 1;
+        self.copied_during_scan.clear();
         let generation = self.copied_gen;
         let assets: Vec<rollcopy_library::Asset> = self
             .assets()
@@ -291,8 +292,9 @@ impl MainView {
                     return;
                 }
                 for (key, place) in found {
-                    // A copy that finished during the scan stays known.
-                    if place.is_some() || !matches!(view.in_dest.get(&key), Some(Some(_))) {
+                    // A copy that finished during the scan stays known; any
+                    // other copy deleted or emptied since is no longer one.
+                    if place.is_some() || !view.copied_during_scan.contains(&key) {
                         view.in_dest.insert(key, place);
                     }
                 }
@@ -453,7 +455,7 @@ impl MainView {
             )
         } else if icloud > 0 {
             (
-                TrayStatus::Error,
+                TrayStatus::Warning,
                 format!("{icloud} item(s) not copied: only in iCloud"),
             )
         } else if let Some(name) = &device {
