@@ -1,9 +1,10 @@
-//! The toolbar: the Save-to folder on the left, and on the right Copy
-//! selected / Copy new, Reload, Preferences, theme, GitHub and the ☰ menu.
-//! Search and the phone are in the sidebar.
+//! The toolbar (under a slim title bar on Windows): the Save-to folder on
+//! the left, and on the right Copy selected / Copy new, Reload,
+//! Preferences, theme, GitHub and the ☰ menu. Search and the phone are in
+//! the sidebar.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::h_flex;
+use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, TitleBar};
 use gpui_kit::*;
@@ -16,26 +17,37 @@ use crate::view::*;
 use crate::widgets::*;
 
 impl MainView {
-    /// The toolbar. Where Rollcopy draws the title bar (Windows; GNOME on
-    /// Wayland), it becomes the title bar: drag it to move the window,
+    /// The toolbar. On Windows a slim title bar in Rollcopy's theme sits
+    /// above it (the app's name and Windows' own buttons): everything in a
+    /// Windows title bar is the window's drag area, so buttons there can't
+    /// be clicked. Where the window draws its own frame on Linux (GNOME on
+    /// Wayland), the toolbar is the title bar: drag it to move the window,
     /// double-click to maximise, with minimise/maximise/close at the end.
     pub(crate) fn render_toolbar(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = cx.theme().clone();
         let bar = self.render_toolbar_row(cx);
-        if draws_title_bar(window) {
-            TitleBar::new()
-                .on_close_window(|_, window, cx| window.dispatch_action(Box::new(CloseWindow), cx))
-                // Fill the bar but leave room for the window buttons.
-                .child(bar.flex_1().min_w_0().pr_2())
-                .into_any_element()
-        } else {
-            let theme = cx.theme().clone();
+        let plain = |bar: Div| {
             bar.w_full()
                 .px_3()
                 .py(px(6.))
                 .bg(theme.title_bar)
                 .border_b_1()
                 .border_color(theme.border)
+        };
+        if cfg!(windows) {
+            v_flex()
+                .w_full()
+                .child(TitleBar::new().child(app_title("Rollcopy")))
+                .child(plain(bar))
                 .into_any_element()
+        } else if draws_title_bar(window) {
+            TitleBar::new()
+                .on_close_window(|_, window, cx| window.dispatch_action(Box::new(CloseWindow), cx))
+                // Fill the bar but leave room for the window buttons.
+                .child(bar.flex_1().min_w_0().pr_2())
+                .into_any_element()
+        } else {
+            plain(bar).into_any_element()
         }
     }
 

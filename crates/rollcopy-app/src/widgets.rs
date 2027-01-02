@@ -1,7 +1,7 @@
 //! Small UI helpers shared by the panes.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::v_flex;
+use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, Sizable as _, Theme};
 use gpui_kit::*;
@@ -54,6 +54,16 @@ pub(crate) fn client_decorated(window: &Window) -> bool {
 /// (snap layouts included). On Linux, where the window draws its own frame.
 pub(crate) fn draws_title_bar(window: &Window) -> bool {
     cfg!(windows) || client_decorated(window)
+}
+
+/// The app's icon and a window's name, for a title bar Rollcopy draws.
+pub(crate) fn app_title(name: &'static str) -> impl IntoElement {
+    h_flex()
+        .gap_2()
+        .items_center()
+        .text_sm()
+        .child(img(crate::about::APP_ICON).size(px(16.)))
+        .child(name)
 }
 
 /// The title bar options for a window titled `title` (the name in the
