@@ -235,6 +235,15 @@ pub(crate) fn state_label(s: &JobState, progress: Option<(u64, u64)>) -> String 
     }
 }
 
+/// Which "Copy …?" prompt is showing (see `render_copy_prompt`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum CopyPrompt {
+    /// Everything shown in the grid.
+    All,
+    /// Everything not copied yet (`new_items`).
+    New,
+}
+
 #[cfg(test)]
 mod tests {
     // Not `super::*`: that would bring in gpui's own `test` macro.
@@ -299,13 +308,4 @@ mod tests {
         assert_eq!(super::took_label(Duration::from_secs(14)), "14 s");
         assert_eq!(super::took_label(Duration::from_secs(125)), "2 min 05 s");
     }
-}
-
-/// Which "Copy …?" prompt is showing (see `render_copy_prompt`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum CopyPrompt {
-    /// Everything shown in the grid.
-    All,
-    /// Everything not copied yet (`new_items`).
-    New,
 }
