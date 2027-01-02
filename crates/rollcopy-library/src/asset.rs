@@ -31,6 +31,13 @@ pub struct Asset {
     pub live_photo: bool,
     /// A screenshot (or screen recording) taken on the phone.
     pub screenshot: bool,
+    /// A slo-mo video (Photos DB only).
+    pub slow_mo: bool,
+    /// A Portrait photo, with depth for the blurred background (Photos DB
+    /// only).
+    pub portrait: bool,
+    /// A Cinematic video (Photos DB only).
+    pub cinematic: bool,
     /// (latitude, longitude), if recorded.
     pub location: Option<(f64, f64)>,
     pub original_size: Option<u64>,
@@ -80,6 +87,9 @@ impl Asset {
             trashed: false,
             live_photo: false,
             screenshot: false,
+            slow_mo: false,
+            portrait: false,
+            cinematic: false,
             location: None,
             original_size: None,
             edited_render: None,

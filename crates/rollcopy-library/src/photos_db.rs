@@ -20,6 +20,12 @@ const SUBTYPE_LIVE_PHOTO: i64 = 2;
 /// `ZKINDSUBTYPE` values for screenshots (photos) and screen recordings.
 const SUBTYPE_SCREENSHOT: i64 = 10;
 const SUBTYPE_SCREEN_RECORDING: i64 = 102;
+/// `ZKINDSUBTYPE` value for slo-mo videos (verified on iOS 27).
+const SUBTYPE_SLOW_MO: i64 = 101;
+/// `ZDEPTHTYPE`: 1 on Portrait photos, 2 on Cinematic videos (verified on
+/// iOS 27).
+const DEPTH_PORTRAIT: i64 = 1;
+const DEPTH_CINEMATIC: i64 = 2;
 /// Photos stores "no location" as -180/-180 rather than NULL.
 const NO_COORD: f64 = -180.0;
 
@@ -118,7 +124,7 @@ pub fn read_library(db_path: &Path) -> Result<(Vec<Asset>, Vec<String>), DbError
         "SELECT a.ZDIRECTORY, a.ZFILENAME, {kind}, {subtype}, {date}, {tz}, {w}, {h}, {dur},
                 {fav}, {hidden}, {trashed}, {lat}, {lon}, {size},
                 a.Z_PK, {app}, {place}, {make}, {model}, {lens}, {iso}, {aperture},
-                {shutter}, {focal}, {adjusted}, {caption}, {uuid}
+                {shutter}, {focal}, {adjusted}, {caption}, {uuid}, {depth}
          FROM ZASSET a {join_clause} {ext_clause} {desc_clause}
          WHERE a.ZDIRECTORY IS NOT NULL AND a.ZFILENAME IS NOT NULL
          ORDER BY {order}",
@@ -146,6 +152,7 @@ pub fn read_library(db_path: &Path) -> Result<(Vec<Asset>, Vec<String>), DbError
         focal = extc("ZFOCALLENGTH"),
         adjusted = col("ZADJUSTMENTTIMESTAMP"),
         uuid = col("ZUUID"),
+        depth = col("ZDEPTHTYPE"),
         caption = if join_desc {
             "d.ZLONGDESCRIPTION"
         } else {
@@ -405,6 +412,7 @@ fn row_to_asset(r: &Row<'_>) -> rusqlite::Result<Option<(i64, Asset)>> {
     let subtype: Option<i64> = r.get(3)?;
     a.live_photo = kind == MediaKind::Photo && subtype == Some(SUBTYPE_LIVE_PHOTO);
     a.screenshot = matches!(subtype, Some(SUBTYPE_SCREENSHOT | SUBTYPE_SCREEN_RECORDING));
+    a.slow_mo = kind == MediaKind::Video && subtype == Some(SUBTYPE_SLOW_MO);
     a.captured = r.get::<_, Option<f64>>(4)?.and_then(apple_time);
     a.tz_offset_secs = r
         .get::<_, Option<i64>>(5)?
@@ -451,6 +459,9 @@ fn row_to_asset(r: &Row<'_>) -> rusqlite::Result<Option<(i64, Asset)>> {
         .filter(|s| !s.is_empty());
     // Only links the phone's search index; a missing or odd id isn't fatal.
     a.uuid = r.get::<_, Option<String>>(27).ok().flatten();
+    let depth: Option<i64> = r.get(28)?;
+    a.portrait = kind == MediaKind::Photo && depth == Some(DEPTH_PORTRAIT);
+    a.cinematic = kind == MediaKind::Video && depth == Some(DEPTH_CINEMATIC);
     Ok(Some((pk, a)))
 }
 
@@ -513,6 +524,34 @@ mod tests {
         assert!(v.trashed && !v.live_photo);
         assert_eq!(v.duration_secs, Some(42.5));
         assert_eq!(v.location, None, "-180 means no location");
+    }
+
+    #[test]
+    fn reads_slow_mo_portrait_and_cinematic() {
+        let d = db(
+            &format!("{FULL} ALTER TABLE ZASSET ADD COLUMN ZDEPTHTYPE INTEGER;"),
+            "INSERT INTO ZASSET (Z_PK, ZDIRECTORY, ZFILENAME, ZKIND, ZKINDSUBTYPE, ZDEPTHTYPE)
+             VALUES (1,'DCIM/100APPLE','IMG_0001.MOV',1,101,0),
+                    (2,'DCIM/100APPLE','IMG_0002.HEIC',0,2,1),
+                    (3,'DCIM/100APPLE','IMG_0003.MOV',1,0,2),
+                    (4,'DCIM/100APPLE','IMG_0004.HEIC',0,0,0);",
+        );
+        let assets = read_assets(&d.path().join("Photos.sqlite")).unwrap();
+        let flags: Vec<(bool, bool, bool)> = assets
+            .iter()
+            .map(|a| (a.slow_mo, a.portrait, a.cinematic))
+            .collect();
+        assert_eq!(
+            flags,
+            [
+                (true, false, false),
+                (false, true, false),
+                (false, false, true),
+                (false, false, false)
+            ]
+        );
+        // A Live Photo can be a Portrait too.
+        assert!(assets[1].live_photo);
     }
 
     #[test]

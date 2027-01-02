@@ -528,14 +528,6 @@ impl MainView {
                     .top_1()
                     .right_1()
                     .gap_1()
-                    .when(a.is_edited(), |d| {
-                        d.child(disc(
-                            ("edited", pos),
-                            IconName::SlidersHorizontal,
-                            white(),
-                            "Edited on the iPhone",
-                        ))
-                    })
                     .when(a.live_photo, |d| {
                         d.child(disc(
                             ("live", pos),
