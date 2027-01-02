@@ -130,7 +130,7 @@ impl MainView {
                 if std::mem::take(&mut self.reloading)
                     && matches!(self.library, LibState::Loaded { .. })
                 {
-                    self.say_until_replaced(format!("Couldn't reload: {e}"));
+                    self.say_error(format!("Couldn't reload: {e}"));
                 } else {
                     self.library = LibState::Failed(e);
                 }
@@ -154,7 +154,7 @@ impl MainView {
                 self.say(s);
             }
             Event::OpenFailed { name, error } => {
-                self.say_until_replaced(format!("Couldn't open {name}: {error}"))
+                self.say_error(format!("Couldn't open {name}: {error}"))
             }
         }
     }
@@ -350,20 +350,29 @@ impl MainView {
             .iter()
             .filter(|r| matches!(r.state, JobState::Failed { .. }))
             .count();
+        let icloud = rows
+            .iter()
+            .filter(|r| matches!(r.state, JobState::OnlyInIcloud))
+            .count();
         let in_background = self.closed_to_tray || !window.is_window_active();
         if self.config.app.notify_when_done && in_background {
             let mut body = format!("{copied} copied");
             if failed > 0 {
                 body.push_str(&format!(" · {failed} failed"));
             }
+            if icloud > 0 {
+                body.push_str(&format!(" · {icloud} only in iCloud"));
+            }
             let dest = self.dest_root();
             if let Some(dest) = &dest {
                 body.push_str(&format!("\n{}", dest.display()));
             }
             // Click: the folder with the copies, or the window if something
-            // failed (the panel says what).
+            // failed or is only in iCloud (the panel says what).
             let click = match dest {
-                Some(dest) if failed == 0 && copied > 0 => crate::notify::OnClick::OpenFolder(dest),
+                Some(dest) if failed == 0 && icloud == 0 && copied > 0 => {
+                    crate::notify::OnClick::OpenFolder(dest)
+                }
                 _ => crate::notify::OnClick::ShowWindow,
             };
             crate::notify::send_with("Transfers finished", body, click);
@@ -406,6 +415,10 @@ impl MainView {
             .iter()
             .filter(|r| matches!(r.state, JobState::Failed { .. }))
             .count();
+        let icloud = rows
+            .iter()
+            .filter(|r| matches!(r.state, JobState::OnlyInIcloud))
+            .count();
         let done = rows.iter().filter(|r| r.state.is_finished()).count();
         let device = match &self.phase {
             Phase::Ready { info } => Some(info.name.clone()),
@@ -437,6 +450,11 @@ impl MainView {
             (
                 TrayStatus::Error,
                 format!("{failed} item(s) failed to copy"),
+            )
+        } else if icloud > 0 {
+            (
+                TrayStatus::Error,
+                format!("{icloud} item(s) not copied: only in iCloud"),
             )
         } else if let Some(name) = &device {
             (TrayStatus::Connected, format!("{name} connected"))

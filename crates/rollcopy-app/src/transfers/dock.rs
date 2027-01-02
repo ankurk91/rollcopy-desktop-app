@@ -49,7 +49,14 @@ impl MainView {
         self.transfers.row_w = window.viewport_size().width / px(1.) - 32.;
         let theme = cx.theme().clone();
         let t = &self.transfers;
-        let (done, failed, active, total) = t.counts();
+        let counts = t.counts();
+        let Counts {
+            done,
+            failed,
+            icloud,
+            active,
+            ..
+        } = counts;
 
         let progress = (active > 0)
             .then(|| overall(&t.rows, t.batch_start))
@@ -72,10 +79,14 @@ impl MainView {
                 .into_any_element()
         } else if active > 0 {
             Spinner::new().small().into_any_element()
-        } else if failed > 0 {
+        } else if failed > 0 || icloud > 0 {
             Icon::new(IconName::CircleAlert)
                 .small()
-                .text_color(theme.danger)
+                .text_color(if failed > 0 {
+                    theme.danger
+                } else {
+                    theme.warning
+                })
                 .into_any_element()
         } else {
             Icon::new(IconName::CheckCheck)
@@ -134,7 +145,7 @@ impl MainView {
                     .flex_shrink_0()
                     .text_sm()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(headline(done, failed, active, total, paused.is_some())),
+                    .child(headline(&counts, paused.is_some())),
             )
             .when_some(progress.as_ref(), |d, p| {
                 d.child(bar(p.fraction())).child(
@@ -144,7 +155,11 @@ impl MainView {
                 )
             })
             .when_some(paused.clone(), |d, reason| {
-                d.child(one_line(reason, theme.warning))
+                d.child(crate::widgets::tone_icon(
+                    crate::widgets::Tone::Warning,
+                    &theme,
+                ))
+                .child(one_line(reason, theme.warning))
             })
             .when_some(current, |d, c| d.child(one_line(c, theme.muted_foreground)))
             .child(div().flex_1())
@@ -153,12 +168,16 @@ impl MainView {
                     .flex_shrink_0()
                     .gap_1()
                     .items_center()
-                    .when(failed > 0, |d| {
+                    .when(failed + icloud > 0, |d| {
                         d.child(
                             btn("retry-all")
                                 .xsmall()
                                 .ghost()
-                                .label("Retry all failed")
+                                .label(if failed > 0 {
+                                    "Retry all failed"
+                                } else {
+                                    "Retry all"
+                                })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.queue_cmd(QueueCommand::RetryAllFailed);
                                     cx.stop_propagation();
@@ -262,8 +281,38 @@ impl MainView {
             .border_color(theme.border)
             .bg(theme.status_bar)
             .child(header);
-        if let Some(note) = t.note.clone() {
-            panel = panel.child(div().px_3().pb_1().child(muted(note, &theme)));
+        // Originals only in iCloud: say what to do on the phone.
+        if icloud > 0 {
+            panel = panel.child(
+                h_flex()
+                    .px_3()
+                    .pb_1()
+                    .gap_2()
+                    .items_start()
+                    .text_sm()
+                    .text_color(theme.warning)
+                    .child(
+                        div()
+                            .flex_none()
+                            .child(Icon::new(IconName::CloudOff).small()),
+                    )
+                    .child(div().flex_1().min_w_0().child(icloud_advice(icloud))),
+            );
+        }
+        if let Some((note, tone)) = t.note.clone() {
+            panel = panel.child(match tone {
+                Some(tone) => div()
+                    .px_3()
+                    .pb_1()
+                    .text_sm()
+                    .child(crate::widgets::with_tone(tone, note, &theme))
+                    .into_any_element(),
+                None => div()
+                    .px_3()
+                    .pb_1()
+                    .child(muted(note, &theme))
+                    .into_any_element(),
+            });
         }
         if t.expanded {
             // Drag the top edge to make the panel taller or shorter.
@@ -335,6 +384,7 @@ impl MainView {
             JobState::Skipped => ("↷", theme.muted_foreground),
             JobState::Cancelled => ("✕", theme.muted_foreground),
             JobState::Failed { .. } => ("✖", theme.danger),
+            JobState::OnlyInIcloud => ("☁", theme.warning),
             JobState::Conflict => ("?", theme.warning),
             JobState::Queued => ("•", theme.muted_foreground),
             _ => ("⟳", theme.primary),
@@ -346,6 +396,7 @@ impl MainView {
             .unwrap_or_default();
         let id = r.id;
         let failed = matches!(r.state, JobState::Failed { .. });
+        let icloud = matches!(r.state, JobState::OnlyInIcloud);
         let cells = vec![
             div().child(r.name.clone()).into_any_element(),
             div()
@@ -355,6 +406,8 @@ impl MainView {
             div()
                 .text_color(if failed {
                     theme.danger
+                } else if icloud {
+                    theme.warning
                 } else {
                     theme.muted_foreground
                 })
@@ -381,7 +434,7 @@ impl MainView {
         ];
         let actions = h_flex()
             .gap_1()
-            .when(failed, |d| {
+            .when(failed || icloud, |d| {
                 d.child(
                     btn(("retry", id as usize))
                         .xsmall()

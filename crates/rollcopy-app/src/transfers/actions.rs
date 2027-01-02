@@ -181,8 +181,11 @@ impl MainView {
                 }
             });
             let note = match export.await {
-                Ok(n) => format!("Exported {n} error(s) to {}", out.display()),
-                Err(e) => format!("Couldn't export: {e}"),
+                Ok(n) => (format!("Exported {n} error(s) to {}", out.display()), None),
+                Err(e) => (
+                    format!("Couldn't export: {e}"),
+                    Some(crate::widgets::Tone::Error),
+                ),
             };
             let _ = this.update(cx, |view, cx| {
                 view.transfers.note = Some(note);

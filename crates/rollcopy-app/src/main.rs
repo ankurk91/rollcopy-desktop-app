@@ -76,6 +76,8 @@ gpui_kit_assets::icon_assets!(
         ChevronRight,
         ChevronUp,
         CircleAlert,
+        CloudOff,
+        TriangleAlert,
         CircleDot,
         Heart,
         Scan,

@@ -18,6 +18,7 @@ use rollcopy_library::{Asset, MediaKind, Source};
 
 use crate::format::{human_size, plural};
 use crate::view::{LibState, MainView};
+use crate::widgets::{Tone, tone_icon};
 
 /// Height of the bar; the transfer dock's resize counts it.
 pub(crate) const STATUS_BAR_H: f32 = 28.;
@@ -30,6 +31,8 @@ pub(crate) struct Status {
     pub(crate) text: String,
     /// Stays until replaced ("Opening…", errors); others fade.
     pub(crate) sticky: bool,
+    /// Errors get their icon before the text.
+    pub(crate) tone: Option<Tone>,
     id: u64,
 }
 
@@ -122,19 +125,25 @@ pub(crate) fn fade_after(text: &str) -> Duration {
 impl MainView {
     /// Shows a message that fades after a few seconds.
     pub(crate) fn say(&mut self, text: impl Into<String>) {
-        self.set_status(text.into(), false);
+        self.set_status(text.into(), false, None);
     }
 
     /// Shows a message until another one replaces it or an item is clicked.
     pub(crate) fn say_until_replaced(&mut self, text: impl Into<String>) {
-        self.set_status(text.into(), true);
+        self.set_status(text.into(), true, None);
     }
 
-    fn set_status(&mut self, text: String, sticky: bool) {
+    /// Shows an error, with its icon, until another message replaces it.
+    pub(crate) fn say_error(&mut self, text: impl Into<String>) {
+        self.set_status(text.into(), true, Some(Tone::Error));
+    }
+
+    fn set_status(&mut self, text: String, sticky: bool, tone: Option<Tone>) {
         self.bar.next_id += 1;
         self.bar.status = Some(Status {
             text,
             sticky,
+            tone,
             id: self.bar.next_id,
         });
     }
@@ -256,7 +265,7 @@ impl MainView {
         {
             text.push_str(&format!(" · from the DCIM folder ({reason})"));
         }
-        let message = self.bar.status.as_ref().map(|s| s.text.clone());
+        let message = self.bar.status.as_ref().map(|s| (s.text.clone(), s.tone));
         let free = self.free_space(cx);
         let need = if self.selected.is_empty() {
             0
@@ -290,8 +299,15 @@ impl MainView {
             .border_color(theme.border)
             .bg(theme.status_bar)
             .child(match message {
-                Some(m) => line(m, theme.foreground),
-                None => line(text, theme.muted_foreground),
+                Some((m, Some(tone))) => h_flex()
+                    .min_w_0()
+                    .gap_1()
+                    .items_center()
+                    .child(tone_icon(tone, &theme))
+                    .child(line(m, theme.foreground))
+                    .into_any_element(),
+                Some((m, None)) => line(m, theme.foreground).into_any_element(),
+                None => line(text, theme.muted_foreground).into_any_element(),
             })
             .child(div().flex_1())
             .when_some(free, |d, f| {
@@ -307,7 +323,14 @@ impl MainView {
                         .flex()
                         .gap_1()
                         .items_center()
-                        .child(gpui_kit::component::Icon::new(IconName::HardDrive).xsmall())
+                        .child(
+                            gpui_kit::component::Icon::new(if short {
+                                IconName::TriangleAlert
+                            } else {
+                                IconName::HardDrive
+                            })
+                            .xsmall(),
+                        )
                         .child(if short {
                             format!(
                                 "{} free on {disk}: not enough for the selection",

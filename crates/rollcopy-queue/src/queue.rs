@@ -325,7 +325,9 @@ impl<O: Opener> Manager<O> {
                 let failed: Vec<JobId> = self
                     .jobs
                     .iter()
-                    .filter(|(_, j)| matches!(j.state, JobState::Failed { .. }))
+                    .filter(|(_, j)| {
+                        matches!(j.state, JobState::Failed { .. } | JobState::OnlyInIcloud)
+                    })
                     .map(|(id, _)| *id)
                     .collect();
                 let mut failed = failed;
@@ -494,7 +496,9 @@ impl<O: Opener> Manager<O> {
         let Some(j) = self.jobs.get_mut(&id) else {
             return;
         };
-        if matches!(j.state, JobState::Failed { .. }) {
+        // Also an item whose original was only in iCloud: the phone may have
+        // downloaded it since.
+        if matches!(j.state, JobState::Failed { .. } | JobState::OnlyInIcloud) {
             j.attempts = 0;
             self.set_state(id, JobState::Queued);
             self.pending.push_back(id);
@@ -549,6 +553,10 @@ impl<O: Opener> Manager<O> {
             self.reserved.insert(job.dest.clone(), id);
             if matches!(target, Target::Free(_)) {
                 job.overwrite = false;
+            } else if matches!(target, Target::Empty(_)) {
+                // An empty copy from before (its original was only in
+                // iCloud then): nothing to lose, so replace it without asking.
+                job.overwrite = true;
             } else if !job.overwrite {
                 let policy = match (self.conflict_default, job.settings.on_conflict) {
                     (Some(true), _) | (None, ConflictPolicy::Overwrite) => {
@@ -684,6 +692,8 @@ impl<O: Opener> Manager<O> {
             // Stopped on purpose; also when the app's quitting stopped its
             // conversion before the queue heard of it (review N4).
             Err(JobError::Cancelled) => self.set_state(id, JobState::Cancelled),
+            // Not a failure: no retries, nothing in the failure history.
+            Err(JobError::OnlyInIcloud) => self.set_state(id, JobState::OnlyInIcloud),
             Err(JobError::Connection(msg)) => {
                 // Back to the front of the queue; resume when the phone is back.
                 self.conns.clear();
@@ -770,11 +780,13 @@ impl<O: Opener> Manager<O> {
                     jobs.get(p).is_some_and(|j| {
                         !j.overwrite
                             && std::fs::metadata(&j.dest).is_ok_and(|m| {
-                                crate::layout::holds_copy(
-                                    &m,
-                                    &j.asset,
-                                    crate::space::precise_times(&j.dest),
-                                )
+                                // An empty copy is replaced without asking.
+                                m.len() > 0
+                                    && crate::layout::holds_copy(
+                                        &m,
+                                        &j.asset,
+                                        crate::space::precise_times(&j.dest),
+                                    )
                             })
                     })
                 })

@@ -237,16 +237,23 @@ Overwritten) with finish time; failed rows show the reason and Retry / Retry all
    is left alone and the item goes to `IMG_0057 (2).JPG`, `(3)`… (at most 10,000; any error other than "not
    there" fails the item at once). Queued items reserve their path; it's re-checked when the job starts.
    Undated items can't be told apart: any file at their path counts as theirs.
+   An empty file with the item's time is not a copy (an older build saved iCloud placeholders that way): it
+   is replaced without asking.
 6. **Already copied:** ask *Skip / Overwrite* with "do this for the remaining n" (the queue holds only that
    item meanwhile), or always skip / always overwrite (preference). There is no "copied" database: badges and
    conflicts come from the destination folder itself.
-7. **Limits:** ffprobe 60 s; ffmpeg max(120 s, 4× length) for remux, max(600 s, 20×) for H.264. Free space is
+7. **Originals only in iCloud:** with *Optimize iPhone Storage*, DCIM keeps 0-byte placeholders for photos
+   whose original is in iCloud. A 0-byte source is never written: the item ends as *Only in iCloud* (not a
+   failure, not retried automatically, not in the error history). The dock says how many and what to do
+   (Settings → Photos → *Download and Keep Originals*, then Retry or Copy new); Retry works on those rows.
+   Rollcopy does not download from iCloud (§2).
+8. **Limits:** ffprobe 60 s; ffmpeg max(120 s, 4× length) for remux, max(600 s, 20×) for H.264. Free space is
    checked before each item (item size, ×2 when converting, + 64 MB); too little pauses with "The destination
    disk is full". Items can be cancelled singly or all at once; cancelled is never a failure.
-8. **Quitting:** stop the queue (running items end as Cancelled), kill conversions (wait ≤ 0.5 s), then delete
+9. **Quitting:** stop the queue (running items end as Cancelled), kill conversions (wait ≤ 0.5 s), then delete
    this session's `.part` files. Leftovers from a crash are swept the next time that folder is written: a
    `.part` last written before this Rollcopy started and over 10 minutes ago.
-9. **Concurrency:** Preferences → Conversion → *Copy at once*: Automatic (4 with 8+ CPU threads, else 2) or
+10. **Concurrency:** Preferences → Conversion → *Copy at once*: Automatic (4 with 8+ CPU threads, else 2) or
    1–4. Measured 2026-12-23 on a 14-thread laptop, 480 MB of default conversions: 2 workers 18–19 s, 3 workers
    14.7 s, 4 workers 13.0 s (~37 MB/s, near the cable's ~39 MB/s). HEIC conversion is the bottleneck at 2.
 

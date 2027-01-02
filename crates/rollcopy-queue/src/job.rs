@@ -25,6 +25,9 @@ pub(crate) enum JobError {
         stage: Stage,
         error: String,
     },
+    /// The file on the phone is empty: its original is only in iCloud
+    /// ("Optimize iPhone Storage"). Nothing was written; not a failure.
+    OnlyInIcloud,
 }
 
 fn failed(stage: Stage, e: impl ToString) -> JobError {
@@ -236,6 +239,12 @@ async fn run_inner(
         .await
         .map_err(|e| device(Stage::Read, e))?
         .size;
+    // With "Optimize iPhone Storage", the camera folder keeps a 0-byte file
+    // where an original moved to iCloud. Copying it would save an empty
+    // file that looks copied; stop before any folder or file is made.
+    if total == 0 {
+        return Err(JobError::OnlyInIcloud);
+    }
     if let Some(dir) = spec.dest.parent() {
         tokio::fs::create_dir_all(dir)
             .await

@@ -47,6 +47,10 @@ pub enum JobState {
     },
     /// Waiting for the user to choose Skip or Overwrite.
     Conflict,
+    /// Not copied: the file on the phone is empty because its original is
+    /// only in iCloud ("Optimize iPhone Storage"). No file was written.
+    /// Retry works once the phone has downloaded it.
+    OnlyInIcloud,
 }
 
 impl JobState {
@@ -58,6 +62,7 @@ impl JobState {
                 | JobState::Skipped
                 | JobState::Cancelled
                 | JobState::Failed { .. }
+                | JobState::OnlyInIcloud
         )
     }
 }
@@ -79,6 +84,8 @@ pub enum QueueCommand {
         apply_to_all: bool,
     },
     Retry(JobId),
+    /// Retries every failed job and every one whose original was only in
+    /// iCloud.
     RetryAllFailed,
     /// Stop a queued or running job; its temporary files are removed.
     Cancel(JobId),

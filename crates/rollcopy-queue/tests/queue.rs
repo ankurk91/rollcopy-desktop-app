@@ -164,7 +164,9 @@ impl Harness {
                         dests.insert(id, dest);
                     }
                     QueueEvent::State { id, state } if state.is_finished() => {
-                        done.insert(id, (state, dests[&id].clone()));
+                        // A retried job was added in an earlier call.
+                        let dest = dests.get(&id).cloned().unwrap_or_default();
+                        done.insert(id, (state, dest));
                     }
                     _ => {}
                 }
@@ -311,6 +313,110 @@ async fn foreign_file_is_never_overwritten() {
             b"not from this phone"
         );
     }
+}
+
+/// "Optimize iPhone Storage": the camera folder holds a 0-byte file where
+/// the original moved to iCloud. It's never saved as an empty "copy"; the
+/// item ends as Only in iCloud, and Retry copies it once the phone has the
+/// original again.
+#[tokio::test]
+async fn original_only_in_icloud_is_never_saved_empty() {
+    let dest = tempfile::tempdir().unwrap();
+    let mut s = Settings::new(dest.path().to_path_buf());
+    s.layout = Layout::Flat;
+    let phone = FakePhone::with(&[
+        ("/DCIM/100APPLE/IMG_0001.JPG", b""),
+        ("/DCIM/100APPLE/IMG_0002.JPG", b"here"),
+    ]);
+    let mut h = Harness::start(phone.clone(), s);
+    h.add(vec![
+        photo("DCIM/100APPLE", "IMG_0001.JPG", 1_700_000_000),
+        photo("DCIM/100APPLE", "IMG_0002.JPG", 1_700_000_100),
+    ]);
+    let done = h.finish(2).await;
+    let by_name = |name: &str| {
+        done.values()
+            .find(|(_, p)| p.file_name().unwrap() == name)
+            .map(|(s, _)| s.clone())
+            .unwrap()
+    };
+    assert_eq!(by_name("IMG_0001.JPG"), JobState::OnlyInIcloud);
+    assert_eq!(by_name("IMG_0002.JPG"), JobState::Done);
+    // Nothing written for it, not even a temporary file.
+    assert_eq!(walk(dest.path()), vec![dest.path().join("IMG_0002.JPG")]);
+
+    // The phone downloads the original; Retry copies it.
+    phone
+        .files
+        .lock()
+        .unwrap()
+        .insert("/DCIM/100APPLE/IMG_0001.JPG".into(), b"original".to_vec());
+    let id = *done
+        .iter()
+        .find(|(_, (s, _))| *s == JobState::OnlyInIcloud)
+        .unwrap()
+        .0;
+    h.queue.send(QueueCommand::Retry(id));
+    let (state, _) = h.finish(1).await.into_values().next().unwrap();
+    assert_eq!(state, JobState::Done);
+    assert_eq!(
+        std::fs::read(dest.path().join("IMG_0001.JPG")).unwrap(),
+        b"original"
+    );
+}
+
+/// An empty "copy" saved by an older Rollcopy (same name, the item's time)
+/// doesn't count as copied: it's replaced in place without asking, while
+/// an empty file with another time is someone else's and left alone.
+#[tokio::test]
+async fn empty_earlier_copy_is_replaced_without_asking() {
+    let dest = tempfile::tempdir().unwrap();
+    let mut s = Settings::new(dest.path().to_path_buf());
+    s.layout = Layout::Flat;
+    s.on_conflict = ConflictPolicy::Ask;
+    let a = photo("DCIM/100APPLE", "IMG_0001.JPG", 1_700_000_000);
+    let b = photo("DCIM/100APPLE", "IMG_0002.JPG", 1_700_000_000);
+    let empty = |name: &str, secs: u64| {
+        let f = std::fs::File::create(dest.path().join(name)).unwrap();
+        f.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(secs))
+            .unwrap();
+    };
+    empty("IMG_0001.JPG", 1_700_000_000);
+    empty("IMG_0002.JPG", 1_600_000_000);
+    assert_eq!(rollcopy_queue::find_copy(&s, &a), None);
+
+    let phone = FakePhone::with(&[
+        ("/DCIM/100APPLE/IMG_0001.JPG", b"one"),
+        ("/DCIM/100APPLE/IMG_0002.JPG", b"two"),
+    ]);
+    let mut h = Harness::start(phone, s);
+    h.add(vec![a, b]);
+    let done = h.finish(2).await;
+    let mut got: Vec<(String, JobState)> = done
+        .values()
+        .map(|(s, p)| {
+            (
+                p.file_name().unwrap().to_string_lossy().into_owned(),
+                s.clone(),
+            )
+        })
+        .collect();
+    got.sort_by(|x, y| x.0.cmp(&y.0));
+    assert_eq!(
+        got,
+        [
+            ("IMG_0001.JPG".to_owned(), JobState::Overwritten),
+            ("IMG_0002 (2).JPG".to_owned(), JobState::Done),
+        ]
+    );
+    assert_eq!(
+        std::fs::read(dest.path().join("IMG_0001.JPG")).unwrap(),
+        b"one"
+    );
+    assert_eq!(
+        std::fs::read(dest.path().join("IMG_0002.JPG")).unwrap(),
+        b""
+    );
 }
 
 /// Copying the same item again is a real conflict: Skip keeps it,

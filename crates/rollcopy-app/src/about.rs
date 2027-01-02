@@ -15,6 +15,7 @@ use crate::view::{
     CheckForUpdates, MainView, OpenLogsFolder, OpenPreferences, Quit, ReportIssue, ShowAbout,
     ShowShortcuts, ShowWelcome, ViewOnGitHub, btn, muted,
 };
+use crate::widgets::{Tone, tone_icon};
 
 /// Path the app icon is served under (see `main.rs` asset source).
 pub const APP_ICON: &str = "rollcopy/app-icon.svg";
@@ -468,8 +469,11 @@ impl MainView {
             UpdateUi::Done(UpdateCheck::Failed { reason }) => {
                 card = card
                     .child(
-                        div()
+                        h_flex()
+                            .gap_2()
+                            .items_center()
                             .font_weight(FontWeight::SEMIBOLD)
+                            .child(tone_icon(Tone::Error, &theme))
                             .child("Couldn't check for updates — try again later"),
                     )
                     .child(muted(format!("Details: {reason}"), &theme));
@@ -565,6 +569,7 @@ impl MainView {
                 .items_center()
                 .text_sm()
                 .bg(theme.danger.opacity(0.15))
+                .child(tone_icon(Tone::Error, &theme))
                 .child(div().flex_1().min_w_0().child(text))
                 .when(restart, |row| {
                     row.child(
@@ -621,6 +626,7 @@ pub(crate) fn render_ffmpeg_banner(cx: &App) -> Option<AnyElement> {
             .items_center()
             .text_sm()
             .bg(theme.warning.opacity(0.15))
+            .child(tone_icon(Tone::Warning, &theme))
             .child(div().flex_1().min_w_0().child(
                 "ffmpeg isn't installed, so videos are copied as MOV, not MP4. To get MP4, run \
                  this in Terminal and restart Rollcopy:",
@@ -676,6 +682,7 @@ pub(crate) fn render_onedrive_banner(cx: &App) -> Option<AnyElement> {
             .items_center()
             .text_sm()
             .bg(theme.warning.opacity(0.15))
+            .child(tone_icon(Tone::Warning, &theme))
             .child(div().flex_1().min_w_0().child(
                 "Copies go to a folder in OneDrive, so they're uploaded too and use your \
                  OneDrive storage.",

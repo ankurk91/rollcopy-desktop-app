@@ -59,6 +59,9 @@ and MOV to MP4 on the way.
   capture time. iPhones reuse names like `IMG_0057` after 9,999 photos; a different photo with the
   same name is saved as `IMG_0057 (2).JPG`, never over another file. For an item copied before, you
   choose Ask / Skip / Overwrite.
+- **Originals only in iCloud**: with *Optimize iPhone Storage* on, the phone may hold only an empty
+  placeholder for some photos. Rollcopy never saves those as empty files; it lists them as *Only in
+  iCloud* and says how to fix it (Settings → Photos → *Download and Keep Originals*, then Retry).
 - **Transfer queue** with overall progress and time left, time taken per item, pause/resume,
   cancel, retry and an exportable error report; the panel and its columns can be resized. Unplugging or locking the phone
   pauses the queue instead of failing items, and it carries on when the phone is back. A full disk

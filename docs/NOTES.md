@@ -97,6 +97,14 @@ it like this" details. Keep both up to date. No personal data here (see [AGENTS.
 - The final move is no-clobber (`renameat2 NOREPLACE` or link+unlink). GVFS shares (`/run/user/…/gvfs`),
   sshfs and some FUSE drivers support neither, so it falls back to a plain rename when nothing is there
   (NEW-01).
+- iCloud-only originals ("Optimize iPhone Storage") show up in DCIM as 0-byte files. This comes from another
+  iPhone copier's code, not from a phone here (none with iCloud Photos to test on). Before, a 0-byte
+  source passed the size check (0 == 0), was saved empty and then counted as copied, so *Copy new*
+  skipped it for good; conversions failed with decode errors. Now `job::run` stops with
+  `JobError::OnlyInIcloud` right after the stat, before any folder or file is made, and the job ends as
+  `JobState::OnlyInIcloud`. An empty file with the item's time at the destination doesn't count as a copy
+  (`layout::is_empty_copy`): it is overwritten in place without a conflict prompt, and it doesn't block the
+  name (so the real copy doesn't go to `(2)`).
 - Free space is checked before each item; a full disk pauses the queue instead of failing every item.
 - Cancel sets a flag that kills ffmpeg (checked every 20 ms) and stops the HEIC encoder, then aborts the
   task; `spawn_blocking` work can't be aborted otherwise (NEW-03).

@@ -271,6 +271,13 @@ impl MainView {
                     .rounded_md()
                     .bg(hsla(0., 0., 0., 0.7))
                     .text_sm()
+                    .flex()
+                    .gap_2()
+                    .items_center()
+                    .child(crate::widgets::tone_icon(
+                        crate::widgets::Tone::Error,
+                        cx.theme(),
+                    ))
                     .child(format!("Couldn't load the full photo: {e}"));
                 (standin(), Some(error.into_any_element()), None)
             }

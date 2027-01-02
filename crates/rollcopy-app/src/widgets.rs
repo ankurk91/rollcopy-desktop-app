@@ -14,6 +14,38 @@ pub(crate) fn section_label(text: &'static str, theme: &Theme) -> impl IntoEleme
         .child(text)
 }
 
+/// How serious a message is: it decides the icon shown before it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Tone {
+    Warning,
+    Error,
+}
+
+/// The icon that goes before every warning (a triangle) and error (a
+/// circle), in the tone's colour.
+pub(crate) fn tone_icon(tone: Tone, theme: &Theme) -> impl IntoElement {
+    let (icon, color) = match tone {
+        Tone::Warning => (IconName::TriangleAlert, theme.warning),
+        Tone::Error => (IconName::CircleAlert, theme.danger),
+    };
+    div()
+        .flex_none()
+        .child(Icon::new(icon).small().text_color(color))
+}
+
+/// A banner's text with its tone's icon before it.
+pub(crate) fn with_tone(
+    tone: Tone,
+    text: impl IntoElement,
+    theme: &Theme,
+) -> impl IntoElement {
+    h_flex()
+        .gap_2()
+        .items_center()
+        .child(tone_icon(tone, theme))
+        .child(div().flex_1().min_w_0().child(text))
+}
+
 pub(crate) fn muted(text: String, theme: &Theme) -> impl IntoElement {
     div()
         .text_sm()

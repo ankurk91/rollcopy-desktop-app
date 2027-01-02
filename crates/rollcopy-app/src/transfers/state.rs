@@ -96,7 +96,7 @@ pub(crate) fn overall(
     for r in rows {
         let size = r.size.unwrap_or(0);
         match &r.state {
-            JobState::Skipped | JobState::Cancelled => continue,
+            JobState::Skipped | JobState::Cancelled | JobState::OnlyInIcloud => continue,
             JobState::Done | JobState::Overwritten | JobState::Failed { .. } => done += size,
             JobState::Reading => done += r.progress.map_or(0, |(d, _)| d.min(size)),
             JobState::Converting | JobState::Verifying => done += size,
@@ -142,7 +142,7 @@ pub(crate) struct Transfers {
     pub conflict: Option<ConflictPrompt>,
     pub scroll: UniformListScrollHandle,
     /// One-line result of the last panel action ("Exported 3 errors to …").
-    pub note: Option<String>,
+    pub note: Option<(String, Option<crate::widgets::Tone>)>,
     /// Column widths (see `columns::TRANSFERS`).
     pub widths: Vec<f32>,
     /// Height of the transfer list.
@@ -151,45 +151,73 @@ pub(crate) struct Transfers {
     pub row_w: f32,
 }
 
+/// How many rows are in each kind of state. `done` counts skipped and
+/// cancelled items too: they're finished.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct Counts {
+    pub done: usize,
+    pub failed: usize,
+    /// Not copied: the original is only in iCloud.
+    pub icloud: usize,
+    pub active: usize,
+    pub total: usize,
+}
+
 impl Transfers {
-    pub(super) fn counts(&self) -> (usize, usize, usize, usize) {
-        let mut done = 0;
-        let mut failed = 0;
-        let mut active = 0;
+    pub(super) fn counts(&self) -> Counts {
+        let mut c = Counts {
+            total: self.rows.len(),
+            ..Counts::default()
+        };
         for r in &self.rows {
             match r.state {
                 JobState::Done
                 | JobState::Overwritten
                 | JobState::Skipped
-                | JobState::Cancelled => done += 1,
-                JobState::Failed { .. } => failed += 1,
-                _ => active += 1,
+                | JobState::Cancelled => c.done += 1,
+                JobState::Failed { .. } => c.failed += 1,
+                JobState::OnlyInIcloud => c.icloud += 1,
+                _ => c.active += 1,
             }
         }
-        (done, failed, active, self.rows.len())
+        c
     }
 }
 
 /// The dock's headline: "Copying 3 of 40", "Paused at 2 of 40",
-/// "All 40 done", "38 done · 2 failed". `done` counts skipped and
-/// cancelled items too: they're finished.
-pub(crate) fn headline(
-    done: usize,
-    failed: usize,
-    active: usize,
-    total: usize,
-    paused: bool,
-) -> String {
-    let finished = done + failed;
-    if active > 0 && paused {
-        format!("Paused at {finished} of {total}")
-    } else if active > 0 {
-        format!("Copying {} of {total}", (finished + 1).min(total))
-    } else if failed == 0 {
-        format!("All {total} done")
+/// "All 40 done", "38 done · 2 failed", "37 done · 3 only in iCloud".
+pub(crate) fn headline(c: &Counts, paused: bool) -> String {
+    let finished = c.done + c.failed + c.icloud;
+    if c.active > 0 && paused {
+        format!("Paused at {finished} of {}", c.total)
+    } else if c.active > 0 {
+        format!("Copying {} of {}", (finished + 1).min(c.total), c.total)
+    } else if c.failed == 0 && c.icloud == 0 {
+        format!("All {} done", c.total)
     } else {
-        format!("{done} done · {failed} failed")
+        let mut s = format!("{} done", c.done);
+        if c.failed > 0 {
+            s.push_str(&format!(" · {} failed", c.failed));
+        }
+        if c.icloud > 0 {
+            s.push_str(&format!(" · {} only in iCloud", c.icloud));
+        }
+        s
     }
+}
+
+/// The dock's advice when some originals are only in iCloud: what to do
+/// on the phone before trying again.
+pub(crate) fn icloud_advice(n: usize) -> String {
+    let what = if n == 1 {
+        "1 item wasn't copied: its original is".to_owned()
+    } else {
+        format!("{n} items weren't copied: their originals are")
+    };
+    format!(
+        "{what} only in iCloud. On the iPhone, turn on Settings → Photos → \
+         Download and Keep Originals, wait for the download, then Retry or Copy new."
+    )
 }
 
 /// `p` with the home folder shown as `~` on Linux; Windows has no such
@@ -232,6 +260,7 @@ pub(crate) fn state_label(s: &JobState, progress: Option<(u64, u64)>) -> String 
         JobState::Cancelled => "Cancelled".into(),
         JobState::Failed { stage, error } => format!("Failed ({}): {error}", stage.as_str()),
         JobState::Conflict => "Already exists, waiting for your answer".into(),
+        JobState::OnlyInIcloud => "Not copied: the original is only in iCloud".into(),
     }
 }
 
@@ -289,12 +318,39 @@ mod tests {
 
     #[test]
     fn dock_headline() {
-        use super::headline;
-        assert_eq!(headline(2, 0, 38, 40, false), "Copying 3 of 40");
-        assert_eq!(headline(2, 0, 38, 40, true), "Paused at 2 of 40");
-        assert_eq!(headline(40, 0, 0, 40, false), "All 40 done");
-        assert_eq!(headline(38, 2, 0, 40, false), "38 done · 2 failed");
-        assert_eq!(headline(1, 0, 0, 1, false), "All 1 done");
+        use super::{Counts, headline};
+        let c = |done, failed, icloud, active, total| Counts {
+            done,
+            failed,
+            icloud,
+            active,
+            total,
+        };
+        assert_eq!(headline(&c(2, 0, 0, 38, 40), false), "Copying 3 of 40");
+        assert_eq!(headline(&c(2, 0, 0, 38, 40), true), "Paused at 2 of 40");
+        assert_eq!(headline(&c(40, 0, 0, 0, 40), false), "All 40 done");
+        assert_eq!(headline(&c(38, 2, 0, 0, 40), false), "38 done · 2 failed");
+        assert_eq!(headline(&c(1, 0, 0, 0, 1), false), "All 1 done");
+        assert_eq!(
+            headline(&c(37, 0, 3, 0, 40), false),
+            "37 done · 3 only in iCloud"
+        );
+        assert_eq!(
+            headline(&c(36, 1, 3, 0, 40), false),
+            "36 done · 1 failed · 3 only in iCloud"
+        );
+        assert_eq!(headline(&c(2, 0, 1, 37, 40), false), "Copying 4 of 40");
+    }
+
+    #[test]
+    fn icloud_advice_says_what_to_do() {
+        use super::icloud_advice;
+        assert!(
+            icloud_advice(1).starts_with("1 item wasn't copied: its original is only in iCloud.")
+        );
+        let many = icloud_advice(3);
+        assert!(many.starts_with("3 items weren't copied: their originals are only in iCloud."));
+        assert!(many.contains("Download and Keep Originals"));
     }
 
     #[test]

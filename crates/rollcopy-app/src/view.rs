@@ -738,7 +738,11 @@ impl Render for MainView {
                         .py_1()
                         .text_sm()
                         .bg(theme.warning.opacity(0.15))
-                        .child(n)
+                        .child(crate::widgets::with_tone(
+                            crate::widgets::Tone::Warning,
+                            n,
+                            &theme,
+                        ))
                 }))
                 .child(
                     h_flex()

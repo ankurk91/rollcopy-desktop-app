@@ -162,6 +162,16 @@ pub(crate) fn holds_copy(m: &std::fs::Metadata, a: &Asset, precise_times: bool) 
         .is_ok_and(|t| copy_matches(t, m.len(), a, precise_times))
 }
 
+/// An empty file with `a`'s time (Rollcopy stamps copies with the capture
+/// time): saved by an older Rollcopy from an original that was only in
+/// iCloud. A real photo or video is never 0 bytes.
+pub(crate) fn is_empty_copy(m: &std::fs::Metadata, a: &Asset, precise_times: bool) -> bool {
+    m.is_file()
+        && m.len() == 0
+        && m.modified()
+            .is_ok_and(|t| time_matches(t, a, precise_times))
+}
+
 /// Where an asset's copy goes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
@@ -169,12 +179,15 @@ pub enum Target {
     Free(PathBuf),
     /// This asset's earlier copy is there; the conflict policy decides.
     Copied(PathBuf),
+    /// An empty file with this asset's time: an earlier "copy" of an original
+    /// that was only in iCloud. Not a copy; replaced without asking.
+    Empty(PathBuf),
 }
 
 impl Target {
     pub fn path(&self) -> &Path {
         match self {
-            Target::Free(p) | Target::Copied(p) => p,
+            Target::Free(p) | Target::Copied(p) | Target::Empty(p) => p,
         }
     }
 }
@@ -205,6 +218,9 @@ pub fn resolve_dest(
         }
         match std::fs::metadata(&path) {
             Ok(m) => {
+                if is_empty_copy(&m, a, precise) {
+                    return Ok(Target::Empty(path));
+                }
                 if holds_copy(&m, a, precise) {
                     return Ok(Target::Copied(path));
                 }
@@ -232,6 +248,8 @@ pub fn find_copy(settings: &Settings, a: &Asset) -> Option<PathBuf> {
     match resolve_dest(settings, a, |_| false) {
         Ok(Target::Copied(p)) => Some(p),
         Ok(Target::Free(_)) => find_mov_copy(settings, a),
+        // Empty: the original was only in iCloud when it was "copied".
+        Ok(Target::Empty(_)) => None,
         Err(_) => None,
     }
 }
@@ -251,6 +269,10 @@ fn find_mov_copy(settings: &Settings, a: &Asset) -> Option<PathBuf> {
         let m = std::fs::metadata(&path).ok()?;
         // Saved as it was, so an original has the original's size.
         let size_ok = plan.uses_edited || a.original_size.is_none_or(|s| m.len() == s);
+        // Empty: its original was only in iCloud when it was saved.
+        if m.len() == 0 {
+            continue;
+        }
         if size_ok && m.modified().is_ok_and(|t| time_matches(t, a, precise)) {
             return Some(path);
         }

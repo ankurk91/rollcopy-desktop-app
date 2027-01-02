@@ -525,9 +525,15 @@ fn reset_row(cx: &mut App) -> AnyElement {
             .into_any_element();
     }
     row.child(
-        div()
+        h_flex()
+            .gap_1()
+            .items_center()
             .text_sm()
             .text_color(theme.warning)
+            .child(crate::widgets::tone_icon(
+                crate::widgets::Tone::Warning,
+                &theme,
+            ))
             .child("Copies in progress will stop."),
     )
     .child(
@@ -579,7 +585,11 @@ impl Render for PrefsView {
                             .py_2()
                             .text_sm()
                             .bg(theme.warning.opacity(0.15))
-                            .child(n),
+                            .child(crate::widgets::with_tone(
+                                crate::widgets::Tone::Warning,
+                                n,
+                                &theme,
+                            )),
                     )
                 })
                 .child(div().flex_1().min_h_0().child(settings))
